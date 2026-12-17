@@ -254,20 +254,23 @@
                 android:layout_height="wrap_content" />
         </LinearLayout>
 
-        <!-- 今日番茄（计数可手动调整；番茄图标与悬浮窗统一为 ic_tomato 矢量） -->
+        <!-- 今日番茄（计数可手动调整；点这一行进入日历查看历史；番茄图标与悬浮窗统一为 ic_tomato 矢量） -->
         <LinearLayout
+            android:id="@+id/row_today"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:background="#ffffff"
+            android:clickable="true"
+            android:focusable="true"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
             android:layout_marginBottom="10dp">
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="今日已完成"
+                android:text="今日已完成 ›"
                 android:textSize="16sp" />
             <ImageView
                 android:layout_width="22dp"

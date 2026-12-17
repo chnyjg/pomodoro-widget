@@ -717,12 +717,18 @@ class TimerService : Service() {
         refreshWallpaperLight()
     }
 
-    // 完成一个工作番茄：按本地日期累计当日数量
+    // 完成一个工作番茄：按本地日期累计，同时写入「日期→数量」供日历查询历史
     private fun recordTomato() {
         val t = todayStr()
-        if (tomatoDate == t) tomatoCount++
-        else { tomatoDate = t; tomatoCount = 1 }
-        prefs.edit().putString("tomatoDate", tomatoDate).putInt("tomatoCount", tomatoCount).apply()
+        val cur = prefs.getInt(PREF_TOMATO_DAY + t, if (tomatoDate == t) tomatoCount else 0)
+        val next = cur + 1
+        tomatoDate = t
+        tomatoCount = next
+        prefs.edit()
+            .putString("tomatoDate", t)
+            .putInt("tomatoCount", next)
+            .putInt(PREF_TOMATO_DAY + t, next)
+            .apply()
     }
 
     private fun saveState() {
@@ -882,6 +888,12 @@ class TimerService : Service() {
             val t = todayStr()
             return if (p.getString("tomatoDate", "") == t) p.getInt("tomatoCount", 0) else 0
         }
+
+        // 按日期存番茄数的 key 前缀，key = "tomato_day_YYYY-MM-DD"，value = 当天数量
+        const val PREF_TOMATO_DAY = "tomato_day_"
+
+        // 查询指定日期的番茄数（供日历读取历史；无记录返回 0）
+        fun tomatoesOn(p: SharedPreferences, date: String): Int = p.getInt(PREF_TOMATO_DAY + date, 0)
 
         fun todayStr(): String {
             val c = java.util.Calendar.getInstance()

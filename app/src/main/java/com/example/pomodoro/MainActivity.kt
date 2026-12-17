@@ -98,6 +98,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btn_today_plus).setOnClickListener {
             if (todayCount < 99) { todayCount++; tvToday.text = todayCount.toString() }
         }
+        // 点“今日已完成”整行进入日历查看历史
+        findViewById<View>(R.id.row_today).setOnClickListener {
+            startActivity(Intent(this, CalendarActivity::class.java))
+        }
 
         refreshButton()
     }
@@ -142,6 +146,7 @@ class MainActivity : AppCompatActivity() {
             // 今日番茄数：以手动编辑值覆盖当日计数基准（跨日时同步刷新日期）
             putString("tomatoDate", TimerService.todayStr())
             putInt("tomatoCount", todayCount)
+            putInt(TimerService.PREF_TOMATO_DAY + TimerService.todayStr(), todayCount)   // 同步日历当天的数量
         }.apply()
 
         // 静音/勿扰(DND)穿透引导：若开启了响铃/震动但应用尚未获「修改勿扰设置」授权，
