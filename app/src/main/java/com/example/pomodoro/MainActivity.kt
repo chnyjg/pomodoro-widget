@@ -26,6 +26,7 @@ class MainActivity : AppCompatActivity() {
 
     private var workMin = 30
     private var breakMin = 5
+    private var ringTimes = 2
     private var bgMode = TimerService.BG_MODE_NORMAL
     private var todayCount = 0
 
@@ -36,6 +37,7 @@ class MainActivity : AppCompatActivity() {
         prefs = getSharedPreferences(TimerService.PREF, MODE_PRIVATE)
         workMin = prefs.getInt("workMin", 30)
         breakMin = prefs.getInt("breakMin", 5)
+        ringTimes = prefs.getInt("ringTimes", 2).coerceIn(1, 5)
 
         val switchRing = findViewById<Switch>(R.id.switch_ring)
         val switchVib = findViewById<Switch>(R.id.switch_vibrate)
@@ -62,6 +64,16 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.btn_break_plus).setOnClickListener {
             if (breakMin < 60) { breakMin++; tvBreak.text = breakMin.toString() }
+        }
+
+        // 响铃次数：1~5 次
+        val tvRingTimes = findViewById<TextView>(R.id.tv_ring_times)
+        tvRingTimes.text = ringTimes.toString()
+        findViewById<Button>(R.id.btn_ring_minus).setOnClickListener {
+            if (ringTimes > 1) { ringTimes--; tvRingTimes.text = ringTimes.toString() }
+        }
+        findViewById<Button>(R.id.btn_ring_plus).setOnClickListener {
+            if (ringTimes < 5) { ringTimes++; tvRingTimes.text = ringTimes.toString() }
         }
 
         // 悬浮窗背景模式：点击循环切换 普通 → 透明 → 玻璃
@@ -123,6 +135,7 @@ class MainActivity : AppCompatActivity() {
             putInt("breakMin", breakMin)
             putBoolean("prefRing", findViewById<Switch>(R.id.switch_ring).isChecked)
             putBoolean("prefVibrate", findViewById<Switch>(R.id.switch_vibrate).isChecked)
+            putInt("ringTimes", ringTimes)
             putBoolean("showEdgeLight", findViewById<Switch>(R.id.switch_edge_light).isChecked)
             putBoolean("prefKnock", findViewById<Switch>(R.id.switch_knock).isChecked)
             putInt("bgMode", bgMode)
