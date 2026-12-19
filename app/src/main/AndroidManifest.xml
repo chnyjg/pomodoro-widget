@@ -13,7 +13,8 @@
     <application
         android:allowBackup="true"
         android:label="番茄钟"
-        android:icon="@drawable/ic_launcher"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/Theme.Pomodoro"
         android:supportsRtl="true"
         tools:targetApi="34">
