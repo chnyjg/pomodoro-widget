@@ -22,7 +22,7 @@ import android.os.VibrationEffect
 import android.os.VibrationAttributes
 import android.os.Vibrator
 import android.media.AudioAttributes
-import android.media.Ringtone
+import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.media.SoundPool
 import android.provider.Settings
@@ -75,16 +75,14 @@ class TimerService : Service() {
     private var showEdgeLight = true     // 是否显示边缘跑马灯光点
 
     // ---- 响铃状态 ----
-    private var canBypassDnd = false        // 是否已获「修改勿扰设置」授权（静音/DND 下仍提醒的前提）
-    private var ringtone: Ringtone? = null  // 当前正在播放的铃声（需保留引用以便停止）
-    private var alerting = false            // 是否正处于“时间到”提醒中（响铃/震动）
-    private var ringsPlayed = 0             // 本次提醒已响了几声
-    private val RING_ON_MS = 1200L          // 单声响铃持续时长（毫秒）
-    private val RING_GAP_MS = 1200L         // 两声之间的间隔（毫秒）
-    private val ALERT_TIMEOUT_MS = 15_000L  // 兜底超时：防止异常情况下一直响（正常响完 ringTimes 声即停）
+    private var canBypassDnd = false          // 是否已获「修改勿扰设置」授权（静音/DND 下仍提醒的前提）
+    private var mediaPlayer: MediaPlayer? = null  // 当前铃声播放器（播完一遍由 completion 回调驱动下一遍）
+    private var alerting = false              // 是否正处于“时间到”提醒中（响铃/震动）
+    private var ringsPlayed = 0               // 本次提醒已完整播完几遍铃声
+    private val RING_GAP_MS = 800L            // 两遍之间的间隔（毫秒）
+    private val ALERT_TIMEOUT_MS = 180_000L   // 兜底超时：整首乐曲较长，放宽到 3 分钟防卡死
     private val alertTimeout = Runnable { stopAlerting() }  // 超时后自动止铃/止震
-    private val ringRunnable = Runnable { ringOnce() }      // 单声响铃任务（可被 removeCallbacks 取消）
-    private val stopRingRunnable = Runnable { ringtone?.stop() }  // 单声响够时长即停，留出间隔静音
+    private val ringRunnable = Runnable { ringOnce() }      // 播放下一遍铃声的任务（可被 removeCallbacks 取消）
 
     // ---- 木鱼动画 ----
     private var fishIdle = true              // 当前显示的是否为"抬起"帧
@@ -298,7 +296,7 @@ class TimerService : Service() {
 
     private var isCompensating = false   // 补偿历史流逝时间中：临时静默 alert()，避免连响
 
-    // 时间到：按设置决定响铃 / 震动；响 ringTimes 声后自动停
+    // 时间到：按设置决定响铃 / 震动；完整播完 ringTimes 遍铃声后自动停
     private fun alert() {
         if (isCompensating) return   // 补偿历史流逝时间时不响铃/震动，避免一次性连响多次
         if (!prefRing && !prefVibrate) return
@@ -307,40 +305,78 @@ class TimerService : Service() {
         handler.removeCallbacks(ringRunnable)   // 清掉上次可能残留的响铃链
         handler.removeCallbacks(alertTimeout)
         handler.postDelayed(alertTimeout, ALERT_TIMEOUT_MS)  // 兜底超时：异常卡住时强制停止
-        ringOnce()   // 立即响第一声（响铃与短震同步）
+        ringOnce()   // 立即播放第一遍
     }
 
-    /** 响一声：铃声 + 短震同步；按 ringTimes 决定是否继续下一声，响完自动停止 */
+    /** 播放一遍完整铃声（不循环），开头配一次短震；播完由 completion 回调决定是否继续下一遍 */
     private fun ringOnce() {
         if (!alerting) return
-        if (prefRing) {
-            try {
-                ringtone?.stop()   // 先停掉上一声，避免叠加
-                var uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                ringtone = RingtoneManager.getRingtone(this, uri)?.apply {
-                    // 走闹钟声轨(USAGE_ALARM)：独立于铃声音量，静音非勿扰时仍发声
-                    // 已获「修改勿扰设置」授权时再加穿透标志，DND 下也照响
-                    val ab = AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    // FLAG_BYPASS_INTERRUPTION_POLICY=4 是 AOSP 隐藏常量（公开 SDK 未暴露，只能用字面值）
-                    if (canBypassDnd) ab.setFlags(4)
-                    setAudioAttributes(ab.build())
-                    play()
-                }
-            } catch (_: Exception) { }
+        if (prefVibrate) vibrateAlarm(longArrayOf(0, 300))   // 每遍开头配一次短震
+
+        if (!prefRing) {
+            // 只震动不响铃：震一下即算一遍，间隔后进入下一遍
+            onOneRingFinished()
+            return
         }
-        if (prefVibrate) vibrateAlarm(longArrayOf(0, 300))   // 每声配一次短震，与铃声同步
-        handler.removeCallbacks(stopRingRunnable)
-        handler.postDelayed(stopRingRunnable, RING_ON_MS)   // 响 1.2 秒即停，留出 1.2 秒静音间隔
+
+        try {
+            releasePlayer()   // 先释放上一遍，避免叠加
+            var uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+
+            val mp = MediaPlayer()
+            mp.setDataSource(this, uri)
+            // 走闹钟声轨(USAGE_ALARM)：独立于铃声音量，静音非勿扰时仍发声
+            // 已获「修改勿扰设置」授权时再加穿透标志，DND 下也照响
+            val ab = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            // FLAG_BYPASS_INTERRUPTION_POLICY=4 是 AOSP 隐藏常量（公开 SDK 未暴露，只能用字面值）
+            if (canBypassDnd) ab.setFlags(4)
+            mp.setAudioAttributes(ab.build())
+            mp.isLooping = false   // 关键：播完一整遍就停，不循环
+
+            var counted = false
+            mp.setOnCompletionListener {
+                if (!counted) {
+                    counted = true
+                    releasePlayer()
+                    onOneRingFinished()   // 一整遍播完才算“响了一次”
+                }
+            }
+            mp.setOnErrorListener { player, _, _ ->
+                if (!counted) {
+                    counted = true
+                    try { player.release() } catch (_: Exception) { }
+                    if (mediaPlayer === player) mediaPlayer = null
+                    onOneRingFinished()   // 出错也推进计数，避免卡死
+                }
+                true
+            }
+            mp.prepare()
+            mediaPlayer = mp
+            mp.start()
+        } catch (_: Exception) {
+            releasePlayer()
+            onOneRingFinished()   // 播放失败也推进，避免卡死
+        }
+    }
+
+    /** 一遍播完后：未达设定次数则间隔后再播，达到则停止提醒 */
+    private fun onOneRingFinished() {
+        if (!alerting) return
         ringsPlayed++
         if (ringsPlayed < ringTimes) {
-            handler.postDelayed(ringRunnable, RING_ON_MS + RING_GAP_MS)  // 间隔后响下一声
+            handler.postDelayed(ringRunnable, RING_GAP_MS)   // 间隔后播放下一遍
         } else {
-            handler.removeCallbacks(alertTimeout)                          // 取消 15 秒兜底
-            handler.postDelayed(alertTimeout, RING_ON_MS + 200)           // 最后一声响完即停止提醒
+            stopAlerting()   // 响够遍数，结束提醒
         }
+    }
+
+    /** 释放当前铃声播放器并清空引用 */
+    private fun releasePlayer() {
+        try { mediaPlayer?.release() } catch (_: Exception) { }
+        mediaPlayer = null
     }
 
     /** 震动（ALARM 声轨穿透 DND，按系统版本分级） */
@@ -364,10 +400,8 @@ class TimerService : Service() {
     private fun stopAlerting() {
         if (!alerting) return
         handler.removeCallbacks(alertTimeout)      // 取消待触发的自动超时
-        handler.removeCallbacks(ringRunnable)      // 取消队列中尚未响的下一声
-        handler.removeCallbacks(stopRingRunnable)  // 取消单声停止任务
-        ringtone?.stop()
-        ringtone = null
+        handler.removeCallbacks(ringRunnable)      // 取消队列中尚未播放的下一遍
+        releasePlayer()                            // 停掉并释放仍在播放的铃声
         try { (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).cancel() } catch (_: Exception) { }
         alerting = false
     }
@@ -848,8 +882,7 @@ class TimerService : Service() {
         stopFishAnim()
         soundPool?.release()  // 释放音效池，避免 AudioTrack 资源泄漏
         soundPool = null
-        ringtone?.stop()      // 服务销毁时务必停掉仍在播放的铃声，避免进程残留继续响
-        ringtone = null
+        releasePlayer()       // 服务销毁时务必停掉仍在播放的铃声，避免进程残留继续响
         alerting = false
         removeFloatingWindow()   // 其内部已 unregisterWallpaperListener()，无需在 onDestroy 重复调用
         saveState()   // 销毁前落盘，确保 lastTick/剩余时间等均为最新
