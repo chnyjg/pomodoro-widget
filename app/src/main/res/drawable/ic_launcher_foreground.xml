@@ -3,8 +3,16 @@
     android:height="108dp"
     android:viewportWidth="1024"
     android:viewportHeight="1024">
-    <!-- 缩放并把图形居中到自适应图标安全区（1024 视口中心 512,512） -->
-    <group android:scaleX="0.82" android:scaleY="0.82" android:pivotX="512" android:pivotY="512">
+    <!-- 缩放并把图形居中到自适应图标安全区（1024 视口中心 512,512）
+         图形原始 bbox 高 859，缩到 0.66 后在 108dp 视口里约占 60dp，
+         在 72dp 可见区内四周留白约 6dp（0.82 时会撑到 74dp 顶出可见区） -->
+    <group
+        android:scaleX="0.66"
+        android:scaleY="0.66"
+        android:pivotX="512"
+        android:pivotY="512"
+        android:translateX="5.28"
+        android:translateY="5.61">
         <!-- 红色番茄圆 -->
         <path
             android:pathData="M504 566.9m-366 0a366 366 0 1 0 732 0 366 366 0 1 0-732 0Z"
