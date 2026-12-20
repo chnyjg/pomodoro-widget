@@ -76,11 +76,11 @@ class TimerService : Service() {
 
     // ---- 响铃状态 ----
     private var canBypassDnd = false          // 是否已获「修改勿扰设置」授权（静音/DND 下仍提醒的前提）
-    private var mediaPlayer: MediaPlayer? = null  // 当前铃声播放器（播完一遍由 completion 回调驱动下一遍）
+    private var mediaPlayer: MediaPlayer? = null  // 当前铃声播放器（播完一声由 completion 回调驱动下一声）
     private var alerting = false              // 是否正处于“时间到”提醒中（响铃/震动）
-    private var ringsPlayed = 0               // 本次提醒已完整播完几遍铃声
-    private val RING_GAP_MS = 800L            // 两遍之间的间隔（毫秒）
-    private val ALERT_TIMEOUT_MS = 180_000L   // 兜底超时：整首乐曲较长，放宽到 3 分钟防卡死
+    private var ringsPlayed = 0               // 本次提醒已播完几声（一声 = 系统铃音里完整的一记“叮”）
+    private val RING_GAP_MS = 800L            // 两声之间的间隔（毫秒）
+    private val ALERT_TIMEOUT_MS = 180_000L   // 兜底超时：异常卡住时强制止铃（正常几声很快结束）
     private val alertTimeout = Runnable { stopAlerting() }  // 超时后自动止铃/止震
     private val ringRunnable = Runnable { ringOnce() }      // 播放下一遍铃声的任务（可被 removeCallbacks 取消）
 
@@ -296,7 +296,7 @@ class TimerService : Service() {
 
     private var isCompensating = false   // 补偿历史流逝时间中：临时静默 alert()，避免连响
 
-    // 时间到：按设置决定响铃 / 震动；完整播完 ringTimes 遍铃声后自动停
+    // 时间到：按设置决定响铃 / 震动；播完 ringTimes 声（每声一记完整“叮”）后自动停
     private fun alert() {
         if (isCompensating) return   // 补偿历史流逝时间时不响铃/震动，避免一次性连响多次
         if (!prefRing && !prefVibrate) return
@@ -308,7 +308,7 @@ class TimerService : Service() {
         ringOnce()   // 立即播放第一遍
     }
 
-    /** 播放一遍完整铃声（不循环），开头配一次短震；播完由 completion 回调决定是否继续下一遍 */
+    /** 播放一记完整的“叮”（不循环），开头配一次短震；播完由 completion 回调决定是否继续下一声 */
     private fun ringOnce() {
         if (!alerting) return
         if (prefVibrate) vibrateAlarm(longArrayOf(0, 300))   // 每遍开头配一次短震
@@ -324,8 +324,13 @@ class TimerService : Service() {
             var uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
+            // 系统闹钟音频往往一整段里录了好几声叮（如小米默认 6 声），
+            // 直接播整段会让「响 1 次」听起来是 6 声。这里优先播提取出的第一声。
+            // 提取失败（解码异常/格式不支持）则回退原铃声，确保一定有声音。
+            val beepPath = if (uri != null) RingtoneBeepExtractor.getFirstBeepWav(this, uri) else null
+
             val mp = MediaPlayer()
-            mp.setDataSource(this, uri)
+            if (beepPath != null) mp.setDataSource(beepPath) else mp.setDataSource(this, uri)
             // 走闹钟声轨(USAGE_ALARM)：独立于铃声音量，静音非勿扰时仍发声
             // 已获「修改勿扰设置」授权时再加穿透标志，DND 下也照响
             val ab = AudioAttributes.Builder()
