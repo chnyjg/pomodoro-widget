@@ -95,6 +95,23 @@
                 android:orientation="horizontal"
                 android:baselineAligned="false" />
 
+            <!-- 再点一次已选动作时显示：该动作今日每组明细（与滚轮区互斥） -->
+            <ScrollView
+                android:id="@+id/detail_scroll"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:layout_marginTop="6dp"
+                android:layout_marginBottom="6dp"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/detail_list"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </ScrollView>
+
             <TextView
                 android:id="@+id/tv_active_cum"
                 android:layout_width="match_parent"
@@ -105,9 +122,10 @@
                 android:gravity="center" />
 
             <TextView
+                android:id="@+id/tv_hint"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="上下滑动选本次 · 0 表示没做"
+                android:text="上下滑动选本次 · 0 表示没做 · 再点动作看今日明细"
                 android:textSize="11sp"
                 android:textColor="#999"
                 android:gravity="center"
