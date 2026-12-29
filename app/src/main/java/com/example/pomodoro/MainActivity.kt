@@ -157,8 +157,24 @@ class MainActivity : AppCompatActivity() {
         // 邮箱自动备份：保存邮箱/授权码，点按钮立即执行一次（先补回缺失再发送）
         val etEmail = findViewById<EditText>(R.id.et_backup_email)
         val etAuth = findViewById<EditText>(R.id.et_backup_auth)
+        val tvAuthHint = findViewById<TextView>(R.id.tv_backup_auth_hint)
         etEmail.setText(prefs.getString("backupEmail", "yjgdaily@qq.com"))
         etAuth.setText(prefs.getString("backupAuth", ""))
+        // 实时显示识别到的授权码位数，方便确认有没有粘多/粘漏（不显示明文）
+        val updateAuthHint = {
+            val n = EmailBackup.cleanAuth(etAuth.text.toString()).length
+            tvAuthHint.text = when {
+                n == 0 -> "授权码：只保留字母数字，QQ 邮箱应为 16 位"
+                n == 16 -> "已识别授权码 16 位 ✓"
+                else -> "已识别授权码 $n 位（QQ 邮箱应为 16 位，当前可能多粘/少粘了内容）"
+            }
+        }
+        etAuth.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) = updateAuthHint()
+        })
+        updateAuthHint()
         findViewById<Button>(R.id.btn_backup_now).setOnClickListener {
             saveEmailFields()
             if (!EmailBackup.isConfigured(prefs)) {
@@ -187,8 +203,9 @@ class MainActivity : AppCompatActivity() {
 
     /** 把邮箱输入框内容写入 prefs（仅在有变化时写，避免无谓触发） */
     private fun saveEmailFields() {
-        val email = findViewById<EditText>(R.id.et_backup_email).text.toString().trim()
-        val auth = findViewById<EditText>(R.id.et_backup_auth).text.toString().trim()
+        // 只保留合法字符：粘贴授权码时常带上中文说明/空格/换行，清洗后再存
+        val email = EmailBackup.cleanEmail(findViewById<EditText>(R.id.et_backup_email).text.toString().trim())
+        val auth = EmailBackup.cleanAuth(findViewById<EditText>(R.id.et_backup_auth).text.toString())
         val oldEmail = prefs.getString("backupEmail", "") ?: ""
         val oldAuth = prefs.getString("backupAuth", "") ?: ""
         if (email != oldEmail || auth != oldAuth) {

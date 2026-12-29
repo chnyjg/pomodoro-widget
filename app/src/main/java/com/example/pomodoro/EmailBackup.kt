@@ -34,9 +34,16 @@ object EmailBackup {
     @Volatile
     private var running = false
 
+    /** 只保留字母数字：防住粘贴时带上的中文说明、空格、换行、零宽字符 */
+    fun cleanAuth(raw: String): String =
+        raw.filter { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }
+
+    fun cleanEmail(raw: String): String =
+        raw.filter { it.code in 33..126 && it != '<' && it != '>' }
+
     fun isConfigured(prefs: SharedPreferences): Boolean =
-        !(prefs.getString("backupEmail", "") ?: "").isBlank() &&
-            !(prefs.getString("backupAuth", "") ?: "").isBlank()
+        cleanEmail(prefs.getString("backupEmail", "") ?: "").isNotEmpty() &&
+            cleanAuth(prefs.getString("backupAuth", "") ?: "").isNotEmpty()
 
     /**
      * 同步一次：先补回本地缺失，再（每天一封或 forceSend）发送最新备份到邮箱。
@@ -44,16 +51,21 @@ object EmailBackup {
      */
     fun sync(prefs: SharedPreferences, forceSend: Boolean): Result {
         if (running) return Result(false, "备份正在进行中")
-        val email = (prefs.getString("backupEmail", "") ?: "").trim()
-        val auth = (prefs.getString("backupAuth", "") ?: "").trim()
+        val email = cleanEmail(prefs.getString("backupEmail", "") ?: "")
+        val auth = cleanAuth(prefs.getString("backupAuth", "") ?: "")
         if (email.isEmpty() || auth.isEmpty()) return Result(false, "请先填写邮箱地址和授权码")
+        if (email.lowercase(Locale.US).endsWith("@qq.com") && auth.length != 16) {
+            return Result(false, "授权码位数不对：QQ 邮箱授权码是 16 位字母，当前识别到 ${auth.length} 位，请重新复制授权码")
+        }
         running = true
         return try {
             val today = TimerService.todayStr()
             // 1) 拉取邮箱里最新备份，补回本地缺失（重装/清数据后靠这一步自动恢复）
+            var imapErr: String? = null
             val remoteJson = try {
                 imapFetchLatestBackup(email, auth)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                imapErr = e.message ?: e.javaClass.simpleName
                 null
             }
             val merge = if (remoteJson != null) BackupHelper.mergeMissing(prefs, remoteJson) else null
@@ -78,6 +90,7 @@ object EmailBackup {
             val parts = ArrayList<String>()
             if (sent) parts.add("已备份到邮箱")
             if (merge != null && merge.changed) parts.add(merge.summary)
+            if (imapErr != null) parts.add("读取邮箱旧备份失败：$imapErr")
             if (parts.isEmpty()) parts.add("今天的备份已发送过")
             Result(true, parts.joinToString("；"), merged = merge?.changed == true)
         } catch (e: Exception) {
@@ -129,7 +142,8 @@ object EmailBackup {
             sendCmd(out, b64(user))
             expectLine(input, "334")
             sendCmd(out, b64(pass))
-            expectLine(input, "235")
+            val authResp = readLine(input) ?: throw IOException("连接被关闭")
+            if (!authResp.startsWith("235")) throw IOException(authError(authResp))
             sendCmd(out, "MAIL FROM:<$user>")
             expectLine(input, "250")
             sendCmd(out, "RCPT TO:<$to>")
@@ -195,7 +209,8 @@ object EmailBackup {
             val out = s.getOutputStream()
             readLine(input)   // 服务端问候语
             sendCmd(out, "A1 LOGIN \"$user\" \"$pass\"")
-            readUntilTag(input, "A1")
+            val loginResp = readUntilTag(input, "A1") ?: throw IOException("连接被关闭")
+            if (loginResp.startsWith("A1 NO")) throw IOException(authError(loginResp))
             sendCmd(out, "A2 EXAMINE INBOX")
             readUntilTag(input, "A2")
             sendCmd(out, "A3 UID SEARCH ALL")
@@ -228,10 +243,14 @@ object EmailBackup {
         }
     }
 
-    private fun readUntilTag(input: InputStream, tag: String) {
+    /** 登录被拒时的友好提示（535 表示邮箱或授权码不对） */
+    private fun authError(serverLine: String): String =
+        if (serverLine.contains("535")) "邮箱地址或授权码不正确（$serverLine）" else "服务器返回异常：$serverLine"
+
+    private fun readUntilTag(input: InputStream, tag: String): String? {
         while (true) {
-            val line = readLine(input) ?: return
-            if (line.startsWith("$tag ")) return
+            val line = readLine(input) ?: return null
+            if (line.startsWith("$tag ")) return line
         }
     }
 
