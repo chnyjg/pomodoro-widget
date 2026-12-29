@@ -457,9 +457,11 @@ class TimerService : Service() {
             )
             // 阶段图标：显示工作木鱼 / 休息汉堡；轻点打开运动记录页（背景切换已移至设置页「悬浮窗背景」按钮）
             // 若正在响铃/震动提醒，轻点只止住提醒、不进入记录页
-            findViewById<View>(R.id.tv_phase).setDragListener {
-                if (alerting) stopAlerting() else openWorkoutLog()
-            }
+            // 注意用命名参数 onClick：setDragListener 的最后一个参数是 onDoubleTap，
+            // 直接写尾随 lambda 会绑到 onDoubleTap 上导致点击毫无反应（踩过的坑）
+            findViewById<View>(R.id.tv_phase).setDragListener(
+                onClick = { if (alerting) stopAlerting() else openWorkoutLog() }
+            )
             setDragListener()
         }
         edgeLight = floatingView!!.findViewById(R.id.edge_light)
