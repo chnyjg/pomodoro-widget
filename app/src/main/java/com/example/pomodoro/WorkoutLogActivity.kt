@@ -4,13 +4,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.NumberPicker
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -28,7 +26,7 @@ class WorkoutLogActivity : AppCompatActivity() {
 
     private lateinit var prefs: SharedPreferences
     private lateinit var date: String
-    private lateinit var wheel: NumberPicker
+    private lateinit var wheel: WheelPicker
     private lateinit var tvActiveName: TextView
     private lateinit var tvActiveCum: TextView
 
@@ -74,14 +72,9 @@ class WorkoutLogActivity : AppCompatActivity() {
             units[e.name] = e.unit
         }
 
-        // 大滚轮：放大字号与分隔线，禁用循环与键盘
         wheel.apply {
             minValue = 0
             maxValue = MAX_VALUE
-            wrapSelectorWheel = false
-            descendantFocusability = NumberPicker.FOCUS_BLOCK_DESCENDANTS
-            setSelectionDividerHeight(2)
-            if (Build.VERSION.SDK_INT >= 29) setTextSize(28f)
         }
 
         // 动作标签
@@ -100,11 +93,12 @@ class WorkoutLogActivity : AppCompatActivity() {
             tagList.addView(tag)
         }
 
-        wheel.setOnValueChangedListener { _, _, newVal ->
-            if (activeName.isEmpty()) return@setOnValueChangedListener
-            values[activeName] = newVal
-            refreshTag(activeName)
-            refreshWheelHeader()
+        wheel.onValueChanged = { newVal ->
+            if (activeName.isNotEmpty()) {
+                values[activeName] = newVal
+                refreshTag(activeName)
+                refreshWheelHeader()
+            }
         }
 
         select(exercises.first().name)
@@ -114,15 +108,10 @@ class WorkoutLogActivity : AppCompatActivity() {
     /** 切换当前动作：滚轮显示该动作已填的值，并显示对应单位与今日累计 */
     private fun select(name: String) {
         activeName = name
-        applyUnitLabels(units[name] ?: "")
-        wheel.value = values[name] ?: 0
+        wheel.unit = units[name] ?: ""
+        wheel.setValue(values[name] ?: 0)
         for (key in tagViews.keys) refreshTag(key)
         refreshWheelHeader()
-    }
-
-    /** 滚轮上的数字带单位一起显示，如「12 个」「180 秒」 */
-    private fun applyUnitLabels(unit: String) {
-        wheel.displayedValues = Array(MAX_VALUE + 1) { "$it $unit" }
     }
 
     private fun refreshTag(name: String) {

@@ -85,14 +85,13 @@
                 android:textColor="#2E7D32"
                 android:gravity="center" />
 
-            <NumberPicker
+            <com.example.pomodoro.WheelPicker
                 android:id="@+id/np_value"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
                 android:layout_marginTop="6dp"
-                android:layout_marginBottom="6dp"
-                android:descendantFocusability="blocksDescendants" />
+                android:layout_marginBottom="6dp" />
 
             <TextView
                 android:id="@+id/tv_active_cum"
