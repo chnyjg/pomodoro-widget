@@ -1,6 +1,7 @@
 package com.example.pomodoro
 
 import android.Manifest
+import android.app.AlertDialog
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.SharedPreferences
@@ -14,6 +15,7 @@ import android.widget.Button
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -25,6 +27,53 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: SharedPreferences
     private lateinit var preview: AlarmPreview   // 设置页试听（响铃/震动）
     private var previewKind = ""                 // 当前试听类型："ring" / "vibrate" / ""
+
+    // 导出备份：系统文件选择器里选保存位置（默认文件名带日期）
+    private val exportLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        try {
+            contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(BackupHelper.export(prefs).toByteArray(Charsets.UTF_8))
+            }
+            Toast.makeText(this, "备份已导出，重装后点「恢复备份」选这个文件即可找回", Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            Toast.makeText(this, "导出失败，请换个保存位置再试", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // 恢复备份：选备份文件 → 解析摘要 → 确认后整体覆盖并刷新界面
+    private val importLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val text = try {
+            contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+        } catch (_: Exception) {
+            ""
+        }
+        val summary = BackupHelper.describe(text)
+        if (summary == null) {
+            Toast.makeText(this, "这不是番茄钟的备份文件", Toast.LENGTH_SHORT).show()
+            return@registerForActivityResult
+        }
+        AlertDialog.Builder(this)
+            .setTitle("恢复备份？")
+            .setMessage("$summary\n\n将用备份覆盖当前全部设置与记录，确定恢复吗？")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("恢复") { _, _ ->
+                val n = BackupHelper.restore(prefs, text)
+                if (n >= 0) {
+                    Toast.makeText(this, "已恢复 $n 项数据", Toast.LENGTH_SHORT).show()
+                    notifyServiceApply()
+                    recreate()   // 重新读取设置，界面立即刷新
+                } else {
+                    Toast.makeText(this, "恢复失败：文件内容不完整", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .show()
+    }
 
     private var workMin = 30
     private var breakMin = 5
@@ -133,6 +182,14 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.row_exercises).setOnClickListener {
             startActivity(Intent(this, ExerciseConfigActivity::class.java))
+        }
+
+        // 备份与恢复：导出为 JSON 文件 / 从备份文件还原
+        findViewById<Button>(R.id.btn_export_backup).setOnClickListener {
+            exportLauncher.launch(BackupHelper.suggestedFileName())
+        }
+        findViewById<Button>(R.id.btn_import_backup).setOnClickListener {
+            importLauncher.launch(arrayOf("*/*"))
         }
 
         refreshButton()

@@ -370,6 +370,38 @@
             android:textSize="17sp"
             android:layout_marginTop="8dp" />
 
+        <!-- 备份与恢复：重装 App 后找回运动记录与设置 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="10dp">
+            <Button
+                android:id="@+id/btn_export_backup"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="导出备份"
+                android:textSize="15sp"
+                android:layout_marginEnd="5dp" />
+            <Button
+                android:id="@+id/btn_import_backup"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="恢复备份"
+                android:textSize="15sp"
+                android:layout_marginStart="5dp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="重装 App 前点「导出备份」把记录和设置存成文件（可放网盘或发微信给自己），重装后点「恢复备份」选这个文件即可找回。"
+            android:textSize="12sp"
+            android:textColor="#888"
+            android:layout_marginTop="4dp" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
