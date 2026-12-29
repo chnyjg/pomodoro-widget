@@ -22,6 +22,7 @@ class WorkoutLogActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_DATE = "workout_date"
+        const val EXTRA_FROM_FLOAT = "from_float"   // 从桌面悬浮窗木鱼进入：保存后直接回桌面
         private const val MAX_VALUE = 999   // 个数类单组上限
         private const val MAX_MINUTE = 99   // 时间类分钟上限
         private const val SEC_INDEX_MAX = 11 // 0~55 秒，5 秒一档共 12 档
@@ -29,6 +30,7 @@ class WorkoutLogActivity : AppCompatActivity() {
 
     private lateinit var prefs: SharedPreferences
     private lateinit var date: String
+    private var fromFloat = false
     private lateinit var wheelSingle: WheelPicker
     private lateinit var wheelMinute: WheelPicker
     private lateinit var wheelSecond: WheelPicker
@@ -48,6 +50,7 @@ class WorkoutLogActivity : AppCompatActivity() {
         setContentView(R.layout.activity_workout_log)
         prefs = getSharedPreferences(TimerService.PREF, Context.MODE_PRIVATE)
         date = intent.getStringExtra(EXTRA_DATE) ?: TimerService.todayStr()
+        fromFloat = intent.getBooleanExtra(EXTRA_FROM_FLOAT, false)
 
         val exercises = WorkoutStore.loadExercises(prefs)
         val tagList = findViewById<LinearLayout>(R.id.tag_list)
@@ -201,6 +204,14 @@ class WorkoutLogActivity : AppCompatActivity() {
         }
         WorkoutStore.addGroup(prefs, date, WorkoutStore.nowTime(), items)
         Toast.makeText(this, "已记录一组（${items.size} 个动作）", Toast.LENGTH_SHORT).show()
+        if (fromFloat) {
+            // 从悬浮窗木鱼进入的：保存后直接回桌面（看到悬浮窗），不回到设置页
+            try {
+                startActivity(Intent(Intent.ACTION_MAIN)
+                    .addCategory(Intent.CATEGORY_HOME)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) { }
+        }
         finish()
     }
 }

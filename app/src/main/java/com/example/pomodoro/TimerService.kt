@@ -455,10 +455,10 @@ class TimerService : Service() {
                 },
                 onDoubleTap = { openSettings() }
             )
-            // 阶段图标：显示工作木鱼 / 休息汉堡；轻点循环切换背景模式（普通/透明/玻璃）
-            // 若正在响铃/震动提醒，轻点只止住提醒、不切换背景
+            // 阶段图标：显示工作木鱼 / 休息汉堡；轻点打开运动记录页（背景切换已移至设置页「悬浮窗背景」按钮）
+            // 若正在响铃/震动提醒，轻点只止住提醒、不进入记录页
             findViewById<View>(R.id.tv_phase).setDragListener {
-                if (alerting) stopAlerting() else cycleBgMode()
+                if (alerting) stopAlerting() else openWorkoutLog()
             }
             setDragListener()
         }
@@ -589,6 +589,17 @@ class TimerService : Service() {
         } catch (_: Exception) { }
     }
 
+    /** 轻点木鱼：打开运动记录页；带来源标记，保存后直接回桌面而不是回设置页 */
+    private fun openWorkoutLog() {
+        try {
+            val intent = Intent(this, WorkoutLogActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                putExtra(WorkoutLogActivity.EXTRA_FROM_FLOAT, true)
+            }
+            startActivity(intent)
+        } catch (_: Exception) { }
+    }
+
     private fun updateFloating() {
         floatingView?.let {
             it.findViewById<TextView>(R.id.tv_time).apply {
@@ -627,15 +638,6 @@ class TimerService : Service() {
             v.visibility = View.GONE
             v.clearSnow()      // 关闭边缘光点时一并清空雪花，避免重新打开时残留突现
         }
-    }
-
-    // 轻点悬浮窗阶段图标：循环切换背景模式 普通 → 透明 → 玻璃，并写回 prefs
-    // 与设置页按钮共用同一 bgMode，两侧改动互相可见
-    private fun cycleBgMode() {
-        bgMode = (bgMode + 1) % 3
-        prefs.edit().putInt("bgMode", bgMode).apply()
-        applyFloatingBackground()   // 切根背景并强制重设文字/图标配色
-        updateWidget()             // 同步小部件（HyperOS 不显示但保留）
     }
 
     // 时间数字取色：工作态白/深灰，休息态绿（亮绿或深绿），随背景明暗切换
