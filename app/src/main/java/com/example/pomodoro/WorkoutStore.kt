@@ -164,10 +164,12 @@ object WorkoutStore {
 
     fun nowTime(): String = SimpleDateFormat("HH:mm", Locale.US).format(Calendar.getInstance().time)
 
-    /** 数值显示：整数不带小数点，小数保留最多一位 */
-    fun fmtValue(v: Float): String =
-        if (v - v.toLong().toFloat() < 0.001f) v.toLong().toString()
-        else String.format(Locale.US, "%.1f", v)
+    /** 数值显示：整数不带小数点，小数最多保留两位并去掉末尾 0（分钟换算更准） */
+    fun fmtValue(v: Float): String {
+        val r = Math.round(v * 100f) / 100f
+        return if (r == r.toLong().toFloat()) r.toLong().toString()
+        else String.format(Locale.US, "%.2f", r).trimEnd('0').trimEnd('.')
+    }
 
     data class WeekSummary(
         val groupCount: Int,

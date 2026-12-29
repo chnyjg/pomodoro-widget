@@ -12,29 +12,36 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import kotlin.math.roundToInt
 
 /**
- * 记录一组运动：左侧动作标签，点选后右侧整块大滚轮输入本次量，实时显示今日累计。
- * 滚轮独占右侧区域、不嵌在 ScrollView 内，避免垂直手势被抢导致滑不动。
+ * 记录一组运动：左侧动作标签，点选后右侧输入本次量，实时显示今日累计。
+ * 按个数的动作用单列大滚轮；按时间的动作用「分钟 + 秒」两列滚轮，秒按 5 秒一档。
  */
 class WorkoutLogActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_DATE = "workout_date"
-        private const val MAX_VALUE = 999   // 单组单个动作上限，覆盖个数/秒/分钟
+        private const val MAX_VALUE = 999   // 个数类单组上限
+        private const val MAX_MINUTE = 99   // 时间类分钟上限
+        private const val SEC_INDEX_MAX = 11 // 0~55 秒，5 秒一档共 12 档
     }
 
     private lateinit var prefs: SharedPreferences
     private lateinit var date: String
-    private lateinit var wheel: WheelPicker
+    private lateinit var wheelSingle: WheelPicker
+    private lateinit var wheelMinute: WheelPicker
+    private lateinit var wheelSecond: WheelPicker
     private lateinit var tvActiveName: TextView
     private lateinit var tvActiveCum: TextView
 
-    private val values = LinkedHashMap<String, Int>()        // 动作名 -> 本次填的数
+    private val values = LinkedHashMap<String, Float>()      // 动作名 -> 本次值（个/总秒数/分钟数）
     private val units = LinkedHashMap<String, String>()      // 动作名 -> 单位
     private val baseTotals = HashMap<String, Float>()        // 动作名 -> 今日已记录合计
     private val tagViews = HashMap<String, TextView>()       // 动作名 -> 标签视图
     private var activeName = ""
+
+    private fun isTimeUnit(unit: String) = unit == "秒" || unit == "分钟"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,7 +53,7 @@ class WorkoutLogActivity : AppCompatActivity() {
         val tagList = findViewById<LinearLayout>(R.id.tag_list)
         val btnSave = findViewById<Button>(R.id.btn_save_group)
         val tvEmpty = findViewById<TextView>(R.id.tv_empty)
-        wheel = findViewById(R.id.np_value)
+        val wheelContainer = findViewById<LinearLayout>(R.id.wheel_container)
         tvActiveName = findViewById(R.id.tv_active_name)
         tvActiveCum = findViewById(R.id.tv_active_cum)
 
@@ -68,14 +75,47 @@ class WorkoutLogActivity : AppCompatActivity() {
 
         baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
         for (e in exercises) {
-            values[e.name] = 0
+            values[e.name] = 0f
             units[e.name] = e.unit
         }
 
-        wheel.apply {
-            minValue = 0
-            maxValue = MAX_VALUE
+        // 滚轮：个数单列 / 时间分+秒两列
+        wheelSingle = WheelPicker(this).apply {
+            minValue = 0; maxValue = MAX_VALUE
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
         }
+        wheelMinute = WheelPicker(this).apply {
+            minValue = 0; maxValue = MAX_MINUTE; unit = "分"
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                .apply { marginEnd = (4 * resources.displayMetrics.density).toInt() }
+        }
+        wheelSecond = WheelPicker(this).apply {
+            minValue = 0; maxValue = SEC_INDEX_MAX; step = 5; unit = "秒"
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+        }
+        wheelContainer.addView(wheelSingle)
+        wheelContainer.addView(wheelMinute)
+        wheelContainer.addView(wheelSecond)
+
+        wheelSingle.onValueChanged = { idx ->
+            val name = activeName
+            if (name.isNotEmpty() && !isTimeUnit(units[name] ?: "")) {
+                values[name] = idx.toFloat()
+                refreshTag(name)
+                refreshWheelHeader()
+            }
+        }
+        val onTimeChanged: (Int) -> Unit = {
+            val name = activeName
+            if (name.isNotEmpty() && isTimeUnit(units[name] ?: "")) {
+                val totalSec = wheelMinute.value * 60 + wheelSecond.value * 5
+                values[name] = if (units[name] == "秒") totalSec.toFloat() else totalSec / 60f
+                refreshTag(name)
+                refreshWheelHeader()
+            }
+        }
+        wheelMinute.onValueChanged = onTimeChanged
+        wheelSecond.onValueChanged = onTimeChanged
 
         // 动作标签
         for (e in exercises) {
@@ -93,23 +133,28 @@ class WorkoutLogActivity : AppCompatActivity() {
             tagList.addView(tag)
         }
 
-        wheel.onValueChanged = { newVal ->
-            if (activeName.isNotEmpty()) {
-                values[activeName] = newVal
-                refreshTag(activeName)
-                refreshWheelHeader()
-            }
-        }
-
         select(exercises.first().name)
         btnSave.setOnClickListener { save() }
     }
 
-    /** 切换当前动作：滚轮显示该动作已填的值，并显示对应单位与今日累计 */
+    /** 切换当前动作：时间类显示分+秒双轮，个数类显示单轮，并恢复已填的值 */
     private fun select(name: String) {
         activeName = name
-        wheel.unit = units[name] ?: ""
-        wheel.setValue(values[name] ?: 0)
+        val unit = units[name] ?: ""
+        val isTime = isTimeUnit(unit)
+        wheelSingle.visibility = if (isTime) View.GONE else View.VISIBLE
+        wheelMinute.visibility = if (isTime) View.VISIBLE else View.GONE
+        wheelSecond.visibility = if (isTime) View.VISIBLE else View.GONE
+
+        val v = values[name] ?: 0f
+        if (isTime) {
+            val totalSec = if (unit == "秒") v.roundToInt() else (v * 60f).roundToInt()
+            wheelMinute.setValue((totalSec / 60).coerceIn(0, MAX_MINUTE))
+            wheelSecond.setValue(((totalSec % 60) / 5).coerceIn(0, SEC_INDEX_MAX))
+        } else {
+            wheelSingle.unit = unit
+            wheelSingle.setValue(v.roundToInt().coerceIn(0, MAX_VALUE))
+        }
         for (key in tagViews.keys) refreshTag(key)
         refreshWheelHeader()
     }
@@ -117,17 +162,17 @@ class WorkoutLogActivity : AppCompatActivity() {
     private fun refreshTag(name: String) {
         val tag = tagViews[name] ?: return
         val unit = units[name] ?: ""
-        val cur = values[name] ?: 0
+        val cur = values[name] ?: 0f
         val cum = (baseTotals[name] ?: 0f) + cur
         val selected = name == activeName
-        tag.text = "$name（$unit）\n本次 ${WorkoutStore.fmtValue(cur.toFloat())} · 今日 ${WorkoutStore.fmtValue(cum)}"
+        tag.text = "$name（$unit）\n本次 ${WorkoutStore.fmtValue(cur)} · 今日 ${WorkoutStore.fmtValue(cum)}"
         tag.background = tagBg(selected)
         tag.setTextColor(if (selected) 0xFF1B5E20.toInt() else 0xFF333333.toInt())
     }
 
     private fun refreshWheelHeader() {
         val unit = units[activeName] ?: ""
-        val cur = values[activeName] ?: 0
+        val cur = values[activeName] ?: 0f
         val cum = (baseTotals[activeName] ?: 0f) + cur
         tvActiveName.text = "$activeName（$unit）"
         tvActiveCum.text = "今日累计：${WorkoutStore.fmtValue(cum)} $unit"
@@ -142,7 +187,7 @@ class WorkoutLogActivity : AppCompatActivity() {
     private fun save() {
         val items = mutableListOf<WorkoutStore.WorkoutItem>()
         for ((name, v) in values) {
-            if (v > 0) items.add(WorkoutStore.WorkoutItem(name, units[name] ?: "", v.toFloat()))
+            if (v > 0f) items.add(WorkoutStore.WorkoutItem(name, units[name] ?: "", v))
         }
         if (items.isEmpty()) {
             Toast.makeText(this, "上下滑动至少填一项再保存", Toast.LENGTH_SHORT).show()
