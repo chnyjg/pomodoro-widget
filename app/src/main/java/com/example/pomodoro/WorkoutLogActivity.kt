@@ -497,21 +497,31 @@ class WorkoutLogActivity : AppCompatActivity() {
 
     private fun save() {
         val items = mutableListOf<WorkoutStore.WorkoutItem>()
-        for ((name, v) in values) {
+        // 只保存本次点选过的动作：预填了上次值但没点选的动作视为本次没做，不混进这一组
+        for (name in pickedOrder) {
+            val v = values[name] ?: 0f
             if (v > 0f) items.add(WorkoutStore.WorkoutItem(name, units[name] ?: "", v, weights[name] ?: 0))
         }
         // 允许 0 保存：未填动作量时也记一组（空组）
         WorkoutStore.addGroup(prefs, date, WorkoutStore.nowTime(), items)
         Toast.makeText(
             this,
-            if (items.isEmpty()) "已记录一组（未填动作量）" else "已记录一组（${items.size} 个动作）",
+            if (items.isEmpty()) "已记录一组（未填动作量），可继续记录下一组"
+            else "已记录一组（${items.size} 个动作），可继续记录下一组",
             Toast.LENGTH_SHORT
         ).show()
-        if (fromFloat) {
-            // 从悬浮窗木鱼进入的：保存后直接回桌面（看到悬浮窗），不回到设置页
-            returnToOrigin()
-        } else {
-            finish()
-        }
+        // 保存后留在本页继续录下一组（一次休息常做多个动作）：
+        // 重算「今日已记」，把刚保存的动作本次值清零；其余动作保留预填值，点选时仍恢复上次值
+        baseTotals.clear()
+        baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
+        for (name in pickedOrder) values[name] = 0f
+        pickedOrder.clear()
+        select(activeName)
+    }
+
+    /** 系统返回键与底部「返回」一致：不保存，按来源回桌面（悬浮窗进入）或上一页 */
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        returnToOrigin()
     }
 }
