@@ -124,6 +124,17 @@ object WorkoutStore {
     fun groupsOn(prefs: SharedPreferences, date: String): List<WorkoutGroup> =
         loadGroups(prefs).filter { it.date == date }.sortedBy { it.time }
 
+    /** 指定日期各动作的已记录合计（动作名 -> 合计），供记录页显示当天累计 */
+    fun dayTotals(prefs: SharedPreferences, date: String): Map<String, Float> {
+        val acc = HashMap<String, Float>()
+        for (g in groupsOn(prefs, date)) {
+            for (it in g.items) {
+                acc[it.name] = (acc[it.name] ?: 0f) + it.value
+            }
+        }
+        return acc
+    }
+
     /** 指定日期所在周（周一~周日）的日期区间 */
     fun weekRange(date: String): Pair<String, String> {
         val c = Calendar.getInstance()
