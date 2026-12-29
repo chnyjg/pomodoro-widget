@@ -66,13 +66,16 @@
                 android:textColor="#888" />
         </LinearLayout>
 
-        <!-- 响铃 -->
+        <!-- 响铃（点这一行试听当前响铃次数） -->
         <LinearLayout
+            android:id="@+id/row_ring"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:background="#ffffff"
+            android:clickable="true"
+            android:focusable="true"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
             android:layout_marginBottom="10dp">
@@ -82,19 +85,29 @@
                 android:layout_weight="1"
                 android:text="响铃提醒"
                 android:textSize="16sp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="点此试听"
+                android:textSize="12sp"
+                android:textColor="#2E7D32"
+                android:layout_marginEnd="10dp" />
             <Switch
                 android:id="@+id/switch_ring"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content" />
         </LinearLayout>
 
-        <!-- 震动 -->
+        <!-- 震动（点这一行试听当前震动次数） -->
         <LinearLayout
+            android:id="@+id/row_vibrate"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:background="#ffffff"
+            android:clickable="true"
+            android:focusable="true"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
             android:layout_marginBottom="10dp">
@@ -104,6 +117,13 @@
                 android:layout_weight="1"
                 android:text="震动提醒"
                 android:textSize="16sp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="点此试听"
+                android:textSize="12sp"
+                android:textColor="#2E7D32"
+                android:layout_marginEnd="10dp" />
             <Switch
                 android:id="@+id/switch_vibrate"
                 android:layout_width="wrap_content"

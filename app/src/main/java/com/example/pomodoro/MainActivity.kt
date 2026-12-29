@@ -23,6 +23,8 @@ class MainActivity : AppCompatActivity() {
     private val REQ_OVERLAY = 100
     private val REQ_NOTIF = 101
     private lateinit var prefs: SharedPreferences
+    private lateinit var preview: AlarmPreview   // 设置页试听（响铃/震动）
+    private var previewKind = ""                 // 当前试听类型："ring" / "vibrate" / ""
 
     private var workMin = 30
     private var breakMin = 5
@@ -52,6 +54,11 @@ class MainActivity : AppCompatActivity() {
         switchVib.setOnCheckedChangeListener { _, on -> syncSetting("prefVibrate", on) }
         switchEdge.setOnCheckedChangeListener { _, on -> syncSetting("showEdgeLight", on) }
         switchKnock.setOnCheckedChangeListener { _, on -> syncSetting("prefKnock", on) }
+
+        // 点「响铃提醒」「震动提醒」行（开关以外区域）：按当前响铃次数试听一遍，再点一次停止
+        preview = AlarmPreview(this)
+        findViewById<View>(R.id.row_ring).setOnClickListener { togglePreview("ring") }
+        findViewById<View>(R.id.row_vibrate).setOnClickListener { togglePreview("vibrate") }
 
         val tvWork = findViewById<TextView>(R.id.tv_work)
         val tvBreak = findViewById<TextView>(R.id.tv_break)
@@ -135,6 +142,31 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         findViewById<TextView>(R.id.tv_exercise_count).text =
             "${WorkoutStore.loadExercises(prefs).size} 个动作"
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // 离开设置页立即停掉试听，避免铃声响个不停
+        if (::preview.isInitialized) preview.stop()
+        previewKind = ""
+    }
+
+    /** 试听：正在试听同类时再点停止；否则按当前 ringTimes 试响/试震一遍 */
+    private fun togglePreview(kind: String) {
+        if (preview.isRunning && previewKind == kind) {
+            preview.stop()
+            previewKind = ""
+            Toast.makeText(this, "已停止试听", Toast.LENGTH_SHORT).show()
+            return
+        }
+        previewKind = kind
+        if (kind == "ring") {
+            preview.startRing(ringTimes)
+            Toast.makeText(this, "试听：响铃 $ringTimes 次（再点一次停止）", Toast.LENGTH_SHORT).show()
+        } else {
+            preview.startVibrate(ringTimes)
+            Toast.makeText(this, "试听：震动 $ringTimes 次（再点一次停止）", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun hasOverlay() = Settings.canDrawOverlays(this)
