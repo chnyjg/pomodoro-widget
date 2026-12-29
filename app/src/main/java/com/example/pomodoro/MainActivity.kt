@@ -1,7 +1,6 @@
 package com.example.pomodoro
 
 import android.Manifest
-import android.app.AlertDialog
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -15,10 +14,10 @@ import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -30,53 +29,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: SharedPreferences
     private lateinit var preview: AlarmPreview   // 设置页试听（响铃/震动）
     private var previewKind = ""                 // 当前试听类型："ring" / "vibrate" / ""
-
-    // 导出备份：系统文件选择器里选保存位置（默认文件名带日期）
-    private val exportLauncher = registerForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri == null) return@registerForActivityResult
-        try {
-            contentResolver.openOutputStream(uri)?.use { out ->
-                out.write(BackupHelper.export(prefs).toByteArray(Charsets.UTF_8))
-            }
-            Toast.makeText(this, "备份已导出，重装后点「恢复备份」选这个文件即可找回", Toast.LENGTH_LONG).show()
-        } catch (_: Exception) {
-            Toast.makeText(this, "导出失败，请换个保存位置再试", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    // 恢复备份：选备份文件 → 解析摘要 → 确认后整体覆盖并刷新界面
-    private val importLauncher = registerForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri == null) return@registerForActivityResult
-        val text = try {
-            contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-        } catch (_: Exception) {
-            ""
-        }
-        val summary = BackupHelper.describe(text)
-        if (summary == null) {
-            Toast.makeText(this, "这不是番茄钟的备份文件", Toast.LENGTH_SHORT).show()
-            return@registerForActivityResult
-        }
-        AlertDialog.Builder(this)
-            .setTitle("恢复备份？")
-            .setMessage("$summary\n\n将用备份覆盖当前全部设置与记录，确定恢复吗？")
-            .setNegativeButton("取消", null)
-            .setPositiveButton("恢复") { _, _ ->
-                val n = BackupHelper.restore(prefs, text)
-                if (n >= 0) {
-                    Toast.makeText(this, "已恢复 $n 项数据", Toast.LENGTH_SHORT).show()
-                    notifyServiceApply()
-                    recreate()   // 重新读取设置，界面立即刷新
-                } else {
-                    Toast.makeText(this, "恢复失败：文件内容不完整", Toast.LENGTH_SHORT).show()
-                }
-            }
-            .show()
-    }
+    private var autoSyncStarted = false          // 本次打开页面是否已触发过自动邮箱备份
+    private var syncRunning = false              // 邮箱备份后台任务是否进行中
 
     private var workMin = 30
     private var breakMin = 5
@@ -200,12 +154,18 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, ExerciseConfigActivity::class.java))
         }
 
-        // 备份与恢复：导出为 JSON 文件 / 从备份文件还原
-        findViewById<Button>(R.id.btn_export_backup).setOnClickListener {
-            exportLauncher.launch(BackupHelper.suggestedFileName())
-        }
-        findViewById<Button>(R.id.btn_import_backup).setOnClickListener {
-            importLauncher.launch(arrayOf("*/*"))
+        // 邮箱自动备份：保存邮箱/授权码，点按钮立即执行一次（先补回缺失再发送）
+        val etEmail = findViewById<EditText>(R.id.et_backup_email)
+        val etAuth = findViewById<EditText>(R.id.et_backup_auth)
+        etEmail.setText(prefs.getString("backupEmail", "yjgdaily@qq.com"))
+        etAuth.setText(prefs.getString("backupAuth", ""))
+        findViewById<Button>(R.id.btn_backup_now).setOnClickListener {
+            saveEmailFields()
+            if (!EmailBackup.isConfigured(prefs)) {
+                Toast.makeText(this, "请先填写邮箱地址和授权码", Toast.LENGTH_SHORT).show()
+            } else {
+                runEmailSync(force = true)
+            }
         }
 
         refreshButton()
@@ -217,6 +177,78 @@ class MainActivity : AppCompatActivity() {
             "${WorkoutStore.loadExercises(prefs).size} 个动作"
         showRingVolume(getSystemService(Context.AUDIO_SERVICE) as AudioManager,
             findViewById(R.id.tv_ring_vol))
+        refreshBackupStatus()
+        // 每天首次打开 App：自动从邮箱补回缺失记录，并发送当天最新备份
+        if (!autoSyncStarted && EmailBackup.isConfigured(prefs)) {
+            autoSyncStarted = true
+            runEmailSync(force = false)
+        }
+    }
+
+    /** 把邮箱输入框内容写入 prefs（仅在有变化时写，避免无谓触发） */
+    private fun saveEmailFields() {
+        val email = findViewById<EditText>(R.id.et_backup_email).text.toString().trim()
+        val auth = findViewById<EditText>(R.id.et_backup_auth).text.toString().trim()
+        val oldEmail = prefs.getString("backupEmail", "") ?: ""
+        val oldAuth = prefs.getString("backupAuth", "") ?: ""
+        if (email != oldEmail || auth != oldAuth) {
+            prefs.edit().putString("backupEmail", email).putString("backupAuth", auth).apply()
+        }
+    }
+
+    private fun refreshBackupStatus() {
+        val tv = findViewById<TextView>(R.id.tv_backup_status)
+        val d = prefs.getString("backupLastDate", "") ?: ""
+        val t = prefs.getString("backupLastTime", "") ?: ""
+        tv.text = if (d.isNotEmpty())
+            "上次备份：$d $t\n每天首次打开 App 自动发送最新备份到邮箱，并从邮箱补回手机里缺失的记录"
+        else
+            "每天首次打开 App 自动发送最新备份到邮箱，并从邮箱补回手机里缺失的记录"
+    }
+
+    /** 后台执行邮箱同步：先拉取邮箱最新备份补回本地缺失，再发送当天备份（每天一封） */
+    private fun runEmailSync(force: Boolean) {
+        if (syncRunning) {
+            Toast.makeText(this, "邮箱同步进行中…", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!EmailBackup.isConfigured(prefs)) return
+        syncRunning = true
+        val tv = findViewById<TextView>(R.id.tv_backup_status)
+        tv.text = "正在同步邮箱备份…"
+        Thread {
+            val res = EmailBackup.sync(prefs, force)
+            runOnUiThread {
+                syncRunning = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (res.merged) reloadSettingsFromPrefs()   // 补回了数据：刷新界面并把内存值对齐，避免保存时用旧值覆盖
+                refreshBackupStatus()
+                Toast.makeText(this, res.message, Toast.LENGTH_LONG).show()
+            }
+        }.start()
+    }
+
+    /** 邮箱补回数据后刷新设置页显示与内存里的设置值（不清空界面，不重启页面） */
+    private fun reloadSettingsFromPrefs() {
+        workMin = prefs.getInt("workMin", 30)
+        breakMin = prefs.getInt("breakMin", 5)
+        ringTimes = prefs.getInt("ringTimes", 2).coerceIn(1, 5)
+        findViewById<TextView>(R.id.tv_work).text = workMin.toString()
+        findViewById<TextView>(R.id.tv_break).text = breakMin.toString()
+        findViewById<TextView>(R.id.tv_ring_times).text = ringTimes.toString()
+        findViewById<Switch>(R.id.switch_ring).isChecked = prefs.getBoolean("prefRing", true)
+        findViewById<Switch>(R.id.switch_vibrate).isChecked = prefs.getBoolean("prefVibrate", true)
+        findViewById<Switch>(R.id.switch_edge_light).isChecked = prefs.getBoolean("showEdgeLight", true)
+        findViewById<Switch>(R.id.switch_knock).isChecked = prefs.getBoolean("prefKnock", true)
+        bgMode = (if (prefs.contains("bgMode")) prefs.getInt("bgMode", TimerService.BG_MODE_NORMAL)
+                  else if (prefs.getBoolean("transparent", false)) TimerService.BG_MODE_TRANSPARENT
+                  else TimerService.BG_MODE_NORMAL)
+            .coerceIn(0, TimerService.BG_MODE_NAMES.size - 1)
+        findViewById<Button>(R.id.btn_bgmode).text = TimerService.BG_MODE_NAMES[bgMode]
+        todayCount = TimerService.todayTomatoes(prefs)
+        findViewById<TextView>(R.id.tv_today).text = todayCount.toString()
+        findViewById<TextView>(R.id.tv_exercise_count).text =
+            "${WorkoutStore.loadExercises(prefs).size} 个动作"
     }
 
     /** 刷新「铃声音量」百分比显示（系统闹钟音量） */
@@ -247,6 +279,7 @@ class MainActivity : AppCompatActivity() {
         // 离开设置页立即停掉试听，避免铃声响个不停
         if (::preview.isInitialized) preview.stop()
         previewKind = ""
+        saveEmailFields()   // 邮箱/授权码输入即存，下次打开不用重填
     }
 
     /** 试听：正在试听同类时再点停止；否则按当前 ringTimes 试响/试震一遍 */
