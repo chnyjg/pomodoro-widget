@@ -122,7 +122,7 @@ class WorkoutLogActivity : AppCompatActivity() {
             val name = activeName
             if (name.isNotEmpty() && !isTimeUnit(units[name] ?: "")) {
                 values[name] = idx.toFloat()
-                refreshTag(name)
+                refreshAllTags()
                 refreshWheelHeader()
             }
         }
@@ -131,7 +131,7 @@ class WorkoutLogActivity : AppCompatActivity() {
             if (name.isNotEmpty() && isTimeUnit(units[name] ?: "")) {
                 val totalSec = wheelMinute.value * 60 + wheelSecond.value * 5
                 values[name] = if (units[name] == "秒") totalSec.toFloat() else totalSec / 60f
-                refreshTag(name)
+                refreshAllTags()
                 refreshWheelHeader()
             }
         }
@@ -181,7 +181,7 @@ class WorkoutLogActivity : AppCompatActivity() {
             wheelSingle.unit = unit
             wheelSingle.setValue(v.roundToInt().coerceIn(0, MAX_VALUE))
         }
-        for (key in tagViews.keys) refreshTag(key)
+        refreshAllTags()
         refreshWheelHeader()
     }
 
@@ -208,10 +208,17 @@ class WorkoutLogActivity : AppCompatActivity() {
         val cum = (baseTotals[name] ?: 0f) + cur
         val selected = name == activeName
         tag.text = "${label(name)}\n本次 ${WorkoutStore.fmtValue(cur)} · 今日 ${WorkoutStore.fmtValue(cum)}"
-        val pickIdx = pickedOrder.indexOf(name)
-        val bgColor = if (pickIdx >= 0) PICK_COLORS[pickIdx % PICK_COLORS.size] else 0xFFFFFFFF.toInt()
+        // 只给「本次值 > 0」的动作上色：误点但没填量的保持白色；
+        // 颜色按有值动作的点选先后紧凑分配（第 1 个淡红、第 2 个淡绿…），滑到 0 会自动退回白色
+        val colored = pickedOrder.filter { (values[it] ?: 0f) > 0f }
+        val idx = if (cur > 0f) colored.indexOf(name) else -1
+        val bgColor = if (idx >= 0) PICK_COLORS[idx % PICK_COLORS.size] else 0xFFFFFFFF.toInt()
         tag.background = tagBg(selected, bgColor)
         tag.setTextColor(if (selected) 0xFF1B5E20.toInt() else 0xFF333333.toInt())
+    }
+
+    private fun refreshAllTags() {
+        for (key in tagViews.keys) refreshTag(key)
     }
 
     private fun refreshWheelHeader() {
