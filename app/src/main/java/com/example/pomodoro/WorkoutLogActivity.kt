@@ -169,23 +169,28 @@ class WorkoutLogActivity : AppCompatActivity() {
             tagList.addView(tag)
         }
 
-        select(exercises.first().name)
+        select(exercises.first().name, userPick = false)
         btnSave.setOnClickListener { save() }
     }
 
     /** 点击动作标签：点别的动作切到该动作的滚轮输入；再点一次当前动作，在「输入 / 今日每组明细」之间切换 */
     private fun onTagClick(name: String) {
         if (name == activeName) {
-            if (detailMode) select(name) else showDetail()
+            // 明细 → 返回输入：只是切回滚轮，不算重新点选该动作
+            if (detailMode) select(name, userPick = false) else showDetail()
         } else {
             select(name)
         }
     }
 
-    /** 切换当前动作：时间类显示分+秒双轮，个数类显示单轮，并恢复已填的值 */
-    private fun select(name: String) {
+    /**
+     * 切换当前动作：时间类显示分+秒双轮，个数类显示单轮，并恢复已填的值。
+     * userPick=true 表示用户主动点选该动作（记入本次点选，填了值就染色）；
+     * 初始默认选中 / 明细返回 / 保存后刷新等程序性切换传 false，预填值不会让标签变彩色。
+     */
+    private fun select(name: String, userPick: Boolean = true) {
         pinTag(name)
-        if (!pickedOrder.contains(name)) pickedOrder.add(name)
+        if (userPick && !pickedOrder.contains(name)) pickedOrder.add(name)
         activeName = name
         detailMode = false
         detailScroll.visibility = View.GONE
@@ -433,9 +438,13 @@ class WorkoutLogActivity : AppCompatActivity() {
         return if (w > 0) "$name ${w}kg（$unit）" else "$name（$unit）"
     }
 
-    /** 有记录：本次填了量，或者今天已经记过（今日已记 > 0），标签都保持彩色 */
+    /**
+     * 有记录：今天已记 > 0（保存过的），或者本次主动点选并填了值（待保存）。
+     * 只是预填了上次值、今天还没做的动作不算有记录，保持白色背景。
+     */
     private fun hasRecord(name: String): Boolean =
-        (values[name] ?: 0f) > 0f || (baseTotals[name] ?: 0f) > 0f
+        (baseTotals[name] ?: 0f) > 0f ||
+            (pickedOrder.contains(name) && (values[name] ?: 0f) > 0f)
 
     /** 有记录的动作列表：本次点选过的按点选顺序在前，其余按标签顺序补上（颜色按此顺序紧凑分配） */
     private fun coloredOrder(): List<String> {
@@ -516,7 +525,7 @@ class WorkoutLogActivity : AppCompatActivity() {
         baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
         for (name in pickedOrder) values[name] = 0f
         pickedOrder.clear()
-        select(activeName)
+        select(activeName, userPick = false)
     }
 
     /** 系统返回键与底部「返回」一致：不保存，按来源回桌面（悬浮窗进入）或上一页 */
