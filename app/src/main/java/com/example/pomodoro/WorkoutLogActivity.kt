@@ -198,12 +198,13 @@ class WorkoutLogActivity : AppCompatActivity() {
         for ((name, v) in values) {
             if (v > 0f) items.add(WorkoutStore.WorkoutItem(name, units[name] ?: "", v))
         }
-        if (items.isEmpty()) {
-            Toast.makeText(this, "上下滑动至少填一项再保存", Toast.LENGTH_SHORT).show()
-            return
-        }
+        // 允许 0 保存：未填动作量时也记一组（空组）
         WorkoutStore.addGroup(prefs, date, WorkoutStore.nowTime(), items)
-        Toast.makeText(this, "已记录一组（${items.size} 个动作）", Toast.LENGTH_SHORT).show()
+        Toast.makeText(
+            this,
+            if (items.isEmpty()) "已记录一组（未填动作量）" else "已记录一组（${items.size} 个动作）",
+            Toast.LENGTH_SHORT
+        ).show()
         if (fromFloat) {
             // 从悬浮窗木鱼进入的：保存后直接回桌面（看到悬浮窗），不回到设置页
             try {

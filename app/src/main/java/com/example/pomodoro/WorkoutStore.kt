@@ -80,7 +80,8 @@ object WorkoutStore {
                     if (name.isEmpty() || value <= 0f) null
                     else WorkoutItem(name, it.optString("unit", "个"), value)
                 }
-                if (items.isEmpty()) null else WorkoutGroup(
+                // 空组也保留：允许 0 保存，计数与明细都要能看到
+                WorkoutGroup(
                     id = o.optLong("id", 0L),
                     date = o.optString("date", ""),
                     time = o.optString("time", ""),
@@ -93,7 +94,6 @@ object WorkoutStore {
     }
 
     fun addGroup(prefs: SharedPreferences, date: String, time: String, items: List<WorkoutItem>) {
-        if (items.isEmpty()) return
         val arr = JSONArray(prefs.getString(KEY_LOG, "[]") ?: "[]")
         val obj = JSONObject()
             .put("id", System.currentTimeMillis())

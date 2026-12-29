@@ -41,7 +41,8 @@ class WorkoutDayActivity : AppCompatActivity() {
                 })
                 if (s.totals.isEmpty()) {
                     addView(TextView(context).apply {
-                        text = "本周还没有运动记录"
+                        text = if (s.groupCount > 0) "本周记录了 ${s.groupCount} 组，均未填动作量"
+                               else "本周还没有运动记录"
                         textSize = 13f
                         setTextColor(0xFF888888.toInt())
                     })
@@ -126,13 +127,22 @@ class WorkoutDayActivity : AppCompatActivity() {
                         }
                     })
                     addView(head)
-                    for (it in g.items) {
+                    if (g.items.isEmpty()) {
                         addView(TextView(this@WorkoutDayActivity).apply {
-                            text = "  ${it.name}  ${WorkoutStore.fmtValue(it.value)} ${it.unit}"
+                            text = "  （未填动作量）"
                             textSize = 14f
-                            setTextColor(0xFF444444.toInt())
+                            setTextColor(0xFF888888.toInt())
                             setPadding(0, 2, 0, 2)
                         })
+                    } else {
+                        for (it in g.items) {
+                            addView(TextView(this@WorkoutDayActivity).apply {
+                                text = "  ${it.name}  ${WorkoutStore.fmtValue(it.value)} ${it.unit}"
+                                textSize = 14f
+                                setTextColor(0xFF444444.toInt())
+                                setPadding(0, 2, 0, 2)
+                            })
+                        }
                     }
                 })
             }
