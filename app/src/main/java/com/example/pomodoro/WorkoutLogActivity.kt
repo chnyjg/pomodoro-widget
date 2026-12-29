@@ -433,6 +433,18 @@ class WorkoutLogActivity : AppCompatActivity() {
         return if (w > 0) "$name ${w}kg（$unit）" else "$name（$unit）"
     }
 
+    /** 有记录：本次填了量，或者今天已经记过（今日已记 > 0），标签都保持彩色 */
+    private fun hasRecord(name: String): Boolean =
+        (values[name] ?: 0f) > 0f || (baseTotals[name] ?: 0f) > 0f
+
+    /** 有记录的动作列表：本次点选过的按点选顺序在前，其余按标签顺序补上（颜色按此顺序紧凑分配） */
+    private fun coloredOrder(): List<String> {
+        val res = ArrayList<String>()
+        for (n in pickedOrder) if (hasRecord(n)) res.add(n)
+        for (n in tagViews.keys) if (hasRecord(n) && !res.contains(n)) res.add(n)
+        return res
+    }
+
     private fun refreshTag(name: String) {
         val tag = tagViews[name] ?: return
         val cur = values[name] ?: 0f
@@ -440,10 +452,9 @@ class WorkoutLogActivity : AppCompatActivity() {
         val selected = name == activeName
         // 「今日已记」只算已保存的记录（与日历/周汇总同口径），不把本次未保存的值提前加进去
         tag.text = "${label(name)}\n本次 ${WorkoutStore.fmtValue(cur)} · 今日已记 ${WorkoutStore.fmtValue(saved)}"
-        // 只给「本次值 > 0」的动作上色：误点但没填量的保持白色；
-        // 颜色按有值动作的点选先后紧凑分配（第 1 个淡红、第 2 个淡绿…），滑到 0 会自动退回白色
-        val colored = pickedOrder.filter { (values[it] ?: 0f) > 0f }
-        val idx = if (cur > 0f) colored.indexOf(name) else -1
+        // 只要「本次值 > 0」或「今日已记 > 0」就上色；完全没记录的保持白色
+        // 颜色按有记录动作的先后紧凑分配（第 1 个淡红、第 2 个淡绿…）
+        val idx = if (hasRecord(name)) coloredOrder().indexOf(name) else -1
         val bgColor = if (idx >= 0) PICK_COLORS[idx % PICK_COLORS.size] else 0xFFFFFFFF.toInt()
         tag.background = tagBg(selected, bgColor)
         tag.setTextColor(if (selected) 0xFF1B5E20.toInt() else 0xFF333333.toInt())
