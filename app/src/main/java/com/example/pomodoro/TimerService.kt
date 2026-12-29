@@ -160,6 +160,7 @@ class TimerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        isAlive = true   // 供设置页判断服务是否在运行：在跑时改设置可即时同步到悬浮窗
         prefs = getSharedPreferences(PREF, Context.MODE_PRIVATE)
         appWidgetManager = AppWidgetManager.getInstance(this)
         componentName = ComponentName(this, PomodoroWidget::class.java)
@@ -207,6 +208,15 @@ class TimerService : Service() {
                 applyFloatingBackground()   // 让背景模式改动在保存后即时生效
                 applyEdgeLight()            // 关键：让边缘光点开关改动即时生效（关闭时 GONE + clearSnow 清掉雪花）
                 startRunning()
+            }
+            // 设置页改动即时同步：只重读配置并刷新悬浮窗外观，不改变运行/暂停状态和当前剩余时间
+            ACTION_APPLY_SETTINGS -> {
+                applyConfig()
+                applyFloatingBackground()
+                applyEdgeLight()
+                updateWidget()
+                updateFloating()
+                updateNotification()
             }
             else -> if (running && !paused) startRunning() else { updateWidget(); updateFloating() }
         }
@@ -886,6 +896,7 @@ class TimerService : Service() {
     }
 
     override fun onDestroy() {
+        isAlive = false
         handler.removeCallbacks(tickRunnable)
         handler.removeCallbacks(alertTimeout)
         stopFishAnim()
@@ -907,6 +918,11 @@ class TimerService : Service() {
         const val ACTION_TOGGLE = "com.example.pomodoro.TOGGLE"
         const val ACTION_RESET = "com.example.pomodoro.RESET"
         const val ACTION_CONFIGURE = "com.example.pomodoro.CONFIGURE"
+        const val ACTION_APPLY_SETTINGS = "com.example.pomodoro.APPLY_SETTINGS"
+
+        /** 服务是否存活（同进程静态标志）：设置页据此决定要不要发即时同步指令，避免把没启动的服务拉起来 */
+        @Volatile
+        var isAlive = false
         const val CHANNEL_ID = "pomodoro_channel"
         const val NOTIF_ID = 1
 

@@ -45,7 +45,13 @@ class MainActivity : AppCompatActivity() {
         switchRing.isChecked = prefs.getBoolean("prefRing", true)
         switchVib.isChecked = prefs.getBoolean("prefVibrate", true)
         switchEdge.isChecked = prefs.getBoolean("showEdgeLight", true)
-        findViewById<Switch>(R.id.switch_knock).isChecked = prefs.getBoolean("prefKnock", true)
+        val switchKnock = findViewById<Switch>(R.id.switch_knock)
+        switchKnock.isChecked = prefs.getBoolean("prefKnock", true)
+        // 即时生效：开关一拨就写入并通知正在运行的番茄钟，不用等点「保存并启动」
+        switchRing.setOnCheckedChangeListener { _, on -> syncSetting("prefRing", on) }
+        switchVib.setOnCheckedChangeListener { _, on -> syncSetting("prefVibrate", on) }
+        switchEdge.setOnCheckedChangeListener { _, on -> syncSetting("showEdgeLight", on) }
+        switchKnock.setOnCheckedChangeListener { _, on -> syncSetting("prefKnock", on) }
 
         val tvWork = findViewById<TextView>(R.id.tv_work)
         val tvBreak = findViewById<TextView>(R.id.tv_break)
@@ -54,26 +60,26 @@ class MainActivity : AppCompatActivity() {
 
         // 工作用时：以 5 分钟为单位调整
         findViewById<Button>(R.id.btn_work_minus).setOnClickListener {
-            if (workMin > 5) { workMin -= 5; tvWork.text = workMin.toString() }
+            if (workMin > 5) { workMin -= 5; tvWork.text = workMin.toString(); syncSetting("workMin", workMin) }
         }
         findViewById<Button>(R.id.btn_work_plus).setOnClickListener {
-            if (workMin < 180) { workMin += 5; tvWork.text = workMin.toString() }
+            if (workMin < 180) { workMin += 5; tvWork.text = workMin.toString(); syncSetting("workMin", workMin) }
         }
         findViewById<Button>(R.id.btn_break_minus).setOnClickListener {
-            if (breakMin > 1) { breakMin--; tvBreak.text = breakMin.toString() }   // 下限 1 分钟，避免休息时长为 0
+            if (breakMin > 1) { breakMin--; tvBreak.text = breakMin.toString(); syncSetting("breakMin", breakMin) }   // 下限 1 分钟，避免休息时长为 0
         }
         findViewById<Button>(R.id.btn_break_plus).setOnClickListener {
-            if (breakMin < 60) { breakMin++; tvBreak.text = breakMin.toString() }
+            if (breakMin < 60) { breakMin++; tvBreak.text = breakMin.toString(); syncSetting("breakMin", breakMin) }
         }
 
         // 响铃次数：1~5 次
         val tvRingTimes = findViewById<TextView>(R.id.tv_ring_times)
         tvRingTimes.text = ringTimes.toString()
         findViewById<Button>(R.id.btn_ring_minus).setOnClickListener {
-            if (ringTimes > 1) { ringTimes--; tvRingTimes.text = ringTimes.toString() }
+            if (ringTimes > 1) { ringTimes--; tvRingTimes.text = ringTimes.toString(); syncSetting("ringTimes", ringTimes) }
         }
         findViewById<Button>(R.id.btn_ring_plus).setOnClickListener {
-            if (ringTimes < 5) { ringTimes++; tvRingTimes.text = ringTimes.toString() }
+            if (ringTimes < 5) { ringTimes++; tvRingTimes.text = ringTimes.toString(); syncSetting("ringTimes", ringTimes) }
         }
 
         // 悬浮窗背景模式：点击循环切换 普通 → 透明 → 玻璃
@@ -87,16 +93,27 @@ class MainActivity : AppCompatActivity() {
         btnBgMode.setOnClickListener {
             bgMode = (bgMode + 1) % TimerService.BG_MODE_NAMES.size
             btnBgMode.text = TimerService.BG_MODE_NAMES[bgMode]
+            syncSetting("bgMode", bgMode)   // 背景模式即时同步到悬浮窗
         }
 
         val tvToday = findViewById<TextView>(R.id.tv_today)
         todayCount = TimerService.todayTomatoes(prefs)
         tvToday.text = todayCount.toString()
+        // 手动调整今日番茄数：即时写入（含日历当天数量）并同步悬浮窗/通知
+        val syncToday = {
+            val t = TimerService.todayStr()
+            prefs.edit()
+                .putString("tomatoDate", t)
+                .putInt("tomatoCount", todayCount)
+                .putInt(TimerService.PREF_TOMATO_DAY + t, todayCount)
+                .apply()
+            notifyServiceApply()
+        }
         findViewById<Button>(R.id.btn_today_minus).setOnClickListener {
-            if (todayCount > 0) { todayCount--; tvToday.text = todayCount.toString() }
+            if (todayCount > 0) { todayCount--; tvToday.text = todayCount.toString(); syncToday() }
         }
         findViewById<Button>(R.id.btn_today_plus).setOnClickListener {
-            if (todayCount < 99) { todayCount++; tvToday.text = todayCount.toString() }
+            if (todayCount < 99) { todayCount++; tvToday.text = todayCount.toString(); syncToday() }
         }
         // 点“今日已完成”整行进入日历查看历史
         findViewById<View>(R.id.row_today).setOnClickListener {
@@ -200,5 +217,27 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) {
             e.printStackTrace()
         }
+    }
+
+    /** 单项设置改动：立即写盘并通知运行中的番茄钟服务重读应用（不启动、不重置计时） */
+    private fun syncSetting(key: String, value: Any) {
+        val e = prefs.edit()
+        when (value) {
+            is Boolean -> e.putBoolean(key, value)
+            is Int -> e.putInt(key, value)
+            is String -> e.putString(key, value)
+        }
+        e.apply()
+        notifyServiceApply()
+    }
+
+    /** 服务在跑时通知它即时重读配置；没跑就不发，避免把未启动的服务拉起来 */
+    private fun notifyServiceApply() {
+        if (!TimerService.isAlive) return
+        try {
+            startService(Intent(this, TimerService::class.java).apply {
+                action = TimerService.ACTION_APPLY_SETTINGS
+            })
+        } catch (_: Exception) { }
     }
 }
