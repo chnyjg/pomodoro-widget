@@ -260,9 +260,8 @@ object EmailBackup {
         while (true) {
             val line = readLine(input) ?: break
             if (line.startsWith("$tag ")) break
-            val m = Regex("\\{(\\d+)}$").find(line)
-            if (m != null) {
-                val n = m.groupValues[1].toIntOrNull() ?: break
+            val n = trailingLiteralSize(line)
+            if (n > 0) {
                 val buf = ByteArray(n)
                 var off = 0
                 while (off < n) {
@@ -276,15 +275,25 @@ object EmailBackup {
         return literal?.let { String(it, Charsets.UTF_8) }
     }
 
+    /** 行尾形如 "{123}" 时返回 123，否则 -1（纯手写解析，不用正则，避开部分机型正则兼容问题） */
+    private fun trailingLiteralSize(line: String): Int {
+        if (!line.endsWith("}")) return -1
+        val open = line.lastIndexOf('{')
+        if (open < 0 || open >= line.length - 2) return -1
+        return line.substring(open + 1, line.length - 1).toIntOrNull() ?: -1
+    }
+
     /** 从原始邮件中取出 application/json 附件并 base64 解码 */
-    private fun extractAttachmentJson(mail: String): String? {
+    private fun extractAttachmentJson(raw: String): String? {
+        // 统一成 \n 换行（不同邮箱服务器可能把 CRLF 存成 LF）
+        val mail = raw.replace("\r\n", "\n")
         val idx = mail.indexOf("Content-Type: application/json")
         if (idx < 0) return null
-        val hdrEnd = mail.indexOf("\r\n\r\n", idx)
+        val hdrEnd = mail.indexOf("\n\n", idx)
         if (hdrEnd < 0) return null
         val nextBoundary = mail.indexOf("--$BOUNDARY", hdrEnd)
-        val part = mail.substring(hdrEnd + 4, if (nextBoundary < 0) mail.length else nextBoundary)
-        val b64 = part.replace(Regex("\\s"), "")
+        val part = mail.substring(hdrEnd + 2, if (nextBoundary < 0) mail.length else nextBoundary)
+        val b64 = part.filterNot { it.isWhitespace() }
         return try {
             String(Base64.decode(b64, Base64.DEFAULT), Charsets.UTF_8)
         } catch (_: Exception) {
