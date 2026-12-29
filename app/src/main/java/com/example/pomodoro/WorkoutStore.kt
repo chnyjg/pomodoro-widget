@@ -124,6 +124,19 @@ object WorkoutStore {
     fun groupsOn(prefs: SharedPreferences, date: String): List<WorkoutGroup> =
         loadGroups(prefs).filter { it.date == date }.sortedBy { it.time }
 
+    /** 各动作最近一次记录的那条（按日期+时间倒序取第一条），供记录页预填上次做的量 */
+    fun lastItems(prefs: SharedPreferences): Map<String, WorkoutItem> {
+        val res = HashMap<String, WorkoutItem>()
+        val groups = loadGroups(prefs)
+            .sortedWith(compareByDescending<WorkoutGroup> { it.date }.thenByDescending { it.time })
+        for (g in groups) {
+            for (it in g.items) {
+                if (!res.containsKey(it.name)) res[it.name] = it
+            }
+        }
+        return res
+    }
+
     /** 指定日期各动作的已记录合计（动作名 -> 合计），供记录页显示当天累计 */
     fun dayTotals(prefs: SharedPreferences, date: String): Map<String, Float> {
         val acc = HashMap<String, Float>()

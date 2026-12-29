@@ -74,8 +74,11 @@ class WorkoutLogActivity : AppCompatActivity() {
         }
 
         baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
+        // 预填上次每个动作做的量（单位一致才采用），不用每次都从 0 开始滑
+        val lastItems = WorkoutStore.lastItems(prefs)
         for (e in exercises) {
-            values[e.name] = 0f
+            val prev = lastItems[e.name]
+            values[e.name] = if (prev != null && prev.unit == e.unit) prev.value else 0f
             units[e.name] = e.unit
         }
 
@@ -149,8 +152,11 @@ class WorkoutLogActivity : AppCompatActivity() {
         val v = values[name] ?: 0f
         if (isTime) {
             val totalSec = if (unit == "秒") v.roundToInt() else (v * 60f).roundToInt()
-            wheelMinute.setValue((totalSec / 60).coerceIn(0, MAX_MINUTE))
-            wheelSecond.setValue(((totalSec % 60) / 5).coerceIn(0, SEC_INDEX_MAX))
+            var m = totalSec / 60
+            var secIdx = ((totalSec % 60) / 5.0).roundToInt()   // 归到最近的 5 秒档
+            if (secIdx > SEC_INDEX_MAX) { secIdx = 0; m += 1 } // 58~59 秒进位到下一分
+            wheelMinute.setValue(m.coerceIn(0, MAX_MINUTE))
+            wheelSecond.setValue(secIdx.coerceIn(0, SEC_INDEX_MAX))
         } else {
             wheelSingle.unit = unit
             wheelSingle.setValue(v.roundToInt().coerceIn(0, MAX_VALUE))
