@@ -40,6 +40,7 @@ class WorkoutLogActivity : AppCompatActivity() {
 
     private val values = LinkedHashMap<String, Float>()      // 动作名 -> 本次值（个/总秒数/分钟数）
     private val units = LinkedHashMap<String, String>()      // 动作名 -> 单位
+    private val weights = HashMap<String, Int>()             // 动作名 -> 负重kg（0 为自重）
     private val baseTotals = HashMap<String, Float>()        // 动作名 -> 今日已记录合计
     private val tagViews = HashMap<String, TextView>()       // 动作名 -> 标签视图
     private var activeName = ""
@@ -84,6 +85,7 @@ class WorkoutLogActivity : AppCompatActivity() {
             val prev = lastItems[e.name]
             values[e.name] = if (prev != null && prev.unit == e.unit) prev.value else 0f
             units[e.name] = e.unit
+            weights[e.name] = e.weight
         }
 
         // 滚轮：个数单列 / 时间分+秒两列
@@ -180,13 +182,19 @@ class WorkoutLogActivity : AppCompatActivity() {
         WorkoutStore.moveExerciseToFront(prefs, name)
     }
 
+    /** 动作显示名：负重动作带上重量，如「哑铃深蹲 10kg（个）」 */
+    private fun label(name: String): String {
+        val unit = units[name] ?: ""
+        val w = weights[name] ?: 0
+        return if (w > 0) "$name ${w}kg（$unit）" else "$name（$unit）"
+    }
+
     private fun refreshTag(name: String) {
         val tag = tagViews[name] ?: return
-        val unit = units[name] ?: ""
         val cur = values[name] ?: 0f
         val cum = (baseTotals[name] ?: 0f) + cur
         val selected = name == activeName
-        tag.text = "$name（$unit）\n本次 ${WorkoutStore.fmtValue(cur)} · 今日 ${WorkoutStore.fmtValue(cum)}"
+        tag.text = "${label(name)}\n本次 ${WorkoutStore.fmtValue(cur)} · 今日 ${WorkoutStore.fmtValue(cum)}"
         tag.background = tagBg(selected)
         tag.setTextColor(if (selected) 0xFF1B5E20.toInt() else 0xFF333333.toInt())
     }
@@ -195,7 +203,7 @@ class WorkoutLogActivity : AppCompatActivity() {
         val unit = units[activeName] ?: ""
         val cur = values[activeName] ?: 0f
         val cum = (baseTotals[activeName] ?: 0f) + cur
-        tvActiveName.text = "$activeName（$unit）"
+        tvActiveName.text = label(activeName)
         tvActiveCum.text = "今日累计：${WorkoutStore.fmtValue(cum)} $unit"
     }
 
@@ -208,7 +216,7 @@ class WorkoutLogActivity : AppCompatActivity() {
     private fun save() {
         val items = mutableListOf<WorkoutStore.WorkoutItem>()
         for ((name, v) in values) {
-            if (v > 0f) items.add(WorkoutStore.WorkoutItem(name, units[name] ?: "", v))
+            if (v > 0f) items.add(WorkoutStore.WorkoutItem(name, units[name] ?: "", v, weights[name] ?: 0))
         }
         // 允许 0 保存：未填动作量时也记一组（空组）
         WorkoutStore.addGroup(prefs, date, WorkoutStore.nowTime(), items)

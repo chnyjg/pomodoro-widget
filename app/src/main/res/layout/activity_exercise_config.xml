@@ -21,7 +21,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="设置你固定在休息时做的动作和计量单位，记录时只需填数字"
+            android:text="设置你固定在休息时做的动作和计量单位（负重动作可填哑铃重量，如 10kg）"
             android:textSize="13sp"
             android:textColor="#666"
             android:gravity="center"
@@ -73,6 +73,24 @@
                     android:layout_width="88dp"
                     android:layout_height="44dp"
                     android:layout_marginStart="8dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="6dp">
+
+                <EditText
+                    android:id="@+id/et_weight"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:hint="负重重量 kg（自重/无负重留空）"
+                    android:inputType="number"
+                    android:maxLength="3"
+                    android:textSize="15sp" />
 
                 <Button
                     android:id="@+id/btn_add"

@@ -3,6 +3,7 @@ package com.example.pomodoro
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -11,6 +12,7 @@ import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
 /** 自选运动动作与单位管理 */
@@ -40,10 +42,13 @@ class ExerciseConfigActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             val unit = WorkoutStore.UNITS[spinner.selectedItemPosition.coerceIn(0, WorkoutStore.UNITS.size - 1)]
-            val next = exercises + WorkoutStore.Exercise(name, unit)
+            val weight = findViewById<EditText>(R.id.et_weight).text.toString().trim()
+                .toIntOrNull()?.coerceAtLeast(0) ?: 0
+            val next = exercises + WorkoutStore.Exercise(name, unit, weight)
             WorkoutStore.saveExercises(prefs, next)
             render()
             findViewById<EditText>(R.id.et_name).text.clear()
+            findViewById<EditText>(R.id.et_weight).text.clear()
         }
 
         findViewById<Button>(R.id.btn_done).setOnClickListener { finish() }
@@ -78,9 +83,15 @@ class ExerciseConfigActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             row.addView(TextView(this).apply {
-                text = "单位：${e.unit}"
+                text = e.unit + if (e.weight > 0) " · ${e.weight}kg" else ""
                 textSize = 13f
                 setTextColor(0xFF666666.toInt())
+                setPadding(0, 0, 8, 0)
+            })
+            row.addView(Button(this).apply {
+                text = "编辑"
+                textSize = 13f
+                setOnClickListener { showEditDialog(e) }
             })
             row.addView(Button(this).apply {
                 text = "删除"
@@ -92,5 +103,50 @@ class ExerciseConfigActivity : AppCompatActivity() {
             })
             listContainer.addView(row)
         }
+    }
+
+    /** 编辑已有动作的单位与负重重量（已有动作如"有氧爬楼"可把单位改成"层"） */
+    private fun showEditDialog(e: WorkoutStore.Exercise) {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 0)
+        }
+        val spinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@ExerciseConfigActivity, android.R.layout.simple_spinner_dropdown_item, WorkoutStore.UNITS)
+            setSelection(WorkoutStore.UNITS.indexOf(e.unit).coerceAtLeast(0))
+        }
+        val etWeight = EditText(this).apply {
+            hint = "负重重量 kg（自重留空）"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(if (e.weight > 0) e.weight.toString() else "")
+        }
+        container.addView(TextView(this).apply {
+            text = "计量单位"
+            textSize = 13f
+            setTextColor(0xFF666666.toInt())
+        })
+        container.addView(spinner)
+        container.addView(TextView(this).apply {
+            text = "负重重量（kg）"
+            textSize = 13f
+            setTextColor(0xFF666666.toInt())
+            setPadding(0, 12, 0, 0)
+        })
+        container.addView(etWeight)
+
+        AlertDialog.Builder(this)
+            .setTitle(e.name)
+            .setView(container)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("保存") { _, _ ->
+                val unit = WorkoutStore.UNITS[spinner.selectedItemPosition.coerceIn(0, WorkoutStore.UNITS.size - 1)]
+                val weight = etWeight.text.toString().trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
+                val next = exercises.map {
+                    if (it.name == e.name) WorkoutStore.Exercise(it.name, unit, weight) else it
+                }
+                WorkoutStore.saveExercises(prefs, next)
+                render()
+            }
+            .show()
     }
 }

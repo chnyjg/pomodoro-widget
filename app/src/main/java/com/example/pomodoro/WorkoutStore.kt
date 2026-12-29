@@ -19,10 +19,11 @@ import java.util.Locale
  */
 object WorkoutStore {
 
-    val UNITS = arrayOf("个", "秒", "分钟")
+    val UNITS = arrayOf("个", "秒", "分钟", "层")
 
-    data class Exercise(val name: String, val unit: String)
-    data class WorkoutItem(val name: String, val unit: String, val value: Float)
+    /** weight 为负重（kg），0 表示自重/不设负重 */
+    data class Exercise(val name: String, val unit: String, val weight: Int = 0)
+    data class WorkoutItem(val name: String, val unit: String, val value: Float, val weight: Int = 0)
     data class WorkoutGroup(val id: Long, val date: String, val time: String, val items: List<WorkoutItem>)
 
     private const val KEY_EXERCISES = "exercise_defs"
@@ -52,7 +53,8 @@ object WorkoutStore {
                 val o = arr.optJSONObject(i) ?: return@mapNotNull null
                 val name = o.optString("name", "").trim()
                 val unit = o.optString("unit", "个")
-                if (name.isEmpty()) null else Exercise(name, if (unit in UNITS) unit else "个")
+                val weight = o.optInt("weight", 0).coerceAtLeast(0)
+                if (name.isEmpty()) null else Exercise(name, if (unit in UNITS) unit else "个", weight)
             }
         } catch (_: Exception) {
             emptyList()
@@ -102,7 +104,7 @@ object WorkoutStore {
     fun saveExercises(prefs: SharedPreferences, list: List<Exercise>) {
         val arr = JSONArray()
         for (e in list) {
-            arr.put(JSONObject().put("name", e.name).put("unit", e.unit))
+            arr.put(JSONObject().put("name", e.name).put("unit", e.unit).put("weight", e.weight))
         }
         prefs.edit().putString(KEY_EXERCISES, arr.toString()).apply()
     }
@@ -120,7 +122,7 @@ object WorkoutStore {
                     val name = it.optString("name", "").trim()
                     val value = it.optDouble("value", 0.0).toFloat()
                     if (name.isEmpty() || value <= 0f) null
-                    else WorkoutItem(name, it.optString("unit", "个"), value)
+                    else WorkoutItem(name, it.optString("unit", "个"), value, it.optInt("weight", 0).coerceAtLeast(0))
                 }
                 // 空组也保留：允许 0 保存，计数与明细都要能看到
                 WorkoutGroup(
@@ -146,6 +148,7 @@ object WorkoutStore {
             itemsArr.put(JSONObject()
                 .put("name", it.name)
                 .put("unit", it.unit)
+                .put("weight", it.weight)
                 .put("value", it.value.toDouble()))
         }
         obj.put("items", itemsArr)
@@ -226,30 +229,34 @@ object WorkoutStore {
         else String.format(Locale.US, "%.2f", r).trimEnd('0').trimEnd('.')
     }
 
+    data class SummaryItem(val name: String, val value: Float, val unit: String, val weight: Int)
+
     data class WeekSummary(
         val groupCount: Int,
-        /** 动作名 -> (合计, 单位)，按动作定义顺序排列 */
-        val totals: List<Triple<String, Float, String>>
+        /** 每个动作各自合计，按动作定义顺序排列 */
+        val totals: List<SummaryItem>
     )
 
     /** 一周汇总：总组数 + 每个动作各自合计（单位混用不能相加，故按动作分别统计） */
     fun weekSummary(prefs: SharedPreferences, date: String): WeekSummary {
         val (start, end) = weekRange(date)
         val groups = loadGroups(prefs).filter { it.date in start..end }
-        val acc = LinkedHashMap<String, Pair<Float, String>>()
+        val acc = LinkedHashMap<String, SummaryItem>()
         for (g in groups) {
             for (it in g.items) {
                 val prev = acc[it.name]
-                acc[it.name] = ((prev?.first ?: 0f) + it.value) to it.unit
+                acc[it.name] = SummaryItem(
+                    name = it.name,
+                    value = (prev?.value ?: 0f) + it.value,
+                    unit = it.unit,
+                    weight = if (it.weight > 0) it.weight else prev?.weight ?: 0
+                )
             }
         }
         // 按当前动作定义顺序输出，再补上历史里已删掉的动作
         val order = loadExercises(prefs).map { it.name }
         val sortedNames = order.filter { it in acc } + (acc.keys - order)
-        val totals = sortedNames.map { name ->
-            val (v, u) = acc[name]!!
-            Triple(name, v, u)
-        }
+        val totals = sortedNames.map { acc[it]!! }
         return WeekSummary(groups.size, totals)
     }
 }
