@@ -4,14 +4,14 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="#f0f0f2"
-    android:padding="16dp">
+    android:padding="12dp">
 
     <TextView
         android:id="@+id/tv_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="记录本组运动"
-        android:textSize="22sp"
+        android:textSize="20sp"
         android:textStyle="bold"
         android:gravity="center"
         android:layout_marginBottom="4dp" />
@@ -20,31 +20,107 @@
         android:id="@+id/tv_subtitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="上下滑动填本次，右侧为今日累计"
-        android:textSize="13sp"
+        android:text="点左侧动作，右侧上下滑动填本次量"
+        android:textSize="12sp"
         android:textColor="#666"
         android:gravity="center"
-        android:layout_marginBottom="12dp" />
+        android:layout_marginBottom="10dp" />
 
-    <ScrollView
+    <!-- 主工作区：左标签列 / 右大滚轮，不嵌 ScrollView，避免手势被抢 -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:orientation="horizontal"
+        android:baselineAligned="false">
 
+        <!-- 左：动作标签列（只有这里可滚动） -->
         <LinearLayout
-            android:id="@+id/list_items"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical" />
-    </ScrollView>
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:layout_marginEnd="10dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="动作（点选）"
+                android:textSize="12sp"
+                android:textColor="#888"
+                android:gravity="center"
+                android:layout_marginBottom="6dp" />
+
+            <ScrollView
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:fillViewport="true">
+
+                <LinearLayout
+                    android:id="@+id/tag_list"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </ScrollView>
+        </LinearLayout>
+
+        <!-- 右：选中动作的大滚轮区，整块都是滑动输入区 -->
+        <LinearLayout
+            android:id="@+id/wheel_area"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1.15"
+            android:orientation="vertical"
+            android:background="#ffffff"
+            android:padding="10dp">
+
+            <TextView
+                android:id="@+id/tv_active_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="—"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:textColor="#2E7D32"
+                android:gravity="center" />
+
+            <NumberPicker
+                android:id="@+id/np_value"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:layout_marginTop="6dp"
+                android:layout_marginBottom="6dp"
+                android:descendantFocusability="blocksDescendants" />
+
+            <TextView
+                android:id="@+id/tv_active_cum"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="今日累计：0"
+                android:textSize="14sp"
+                android:textColor="#2E7D32"
+                android:gravity="center" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="上下滑动选本次 · 0 表示没做"
+                android:textSize="11sp"
+                android:textColor="#999"
+                android:gravity="center"
+                android:layout_marginTop="4dp" />
+        </LinearLayout>
+    </LinearLayout>
 
     <Button
         android:id="@+id/btn_save_group"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="50dp"
         android:text="保存这一组"
         android:textSize="17sp"
-        android:layout_marginTop="12dp" />
+        android:layout_marginTop="10dp" />
 
     <TextView
         android:id="@+id/tv_empty"
