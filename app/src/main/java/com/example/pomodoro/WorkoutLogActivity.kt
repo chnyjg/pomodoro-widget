@@ -214,9 +214,10 @@ class WorkoutLogActivity : AppCompatActivity() {
     private fun refreshTag(name: String) {
         val tag = tagViews[name] ?: return
         val cur = values[name] ?: 0f
-        val cum = (baseTotals[name] ?: 0f) + cur
+        val saved = baseTotals[name] ?: 0f
         val selected = name == activeName
-        tag.text = "${label(name)}\n本次 ${WorkoutStore.fmtValue(cur)} · 今日 ${WorkoutStore.fmtValue(cum)}"
+        // 「今日已记」只算已保存的记录（与日历/周汇总同口径），不把本次未保存的值提前加进去
+        tag.text = "${label(name)}\n本次 ${WorkoutStore.fmtValue(cur)} · 今日已记 ${WorkoutStore.fmtValue(saved)}"
         // 只给「本次值 > 0」的动作上色：误点但没填量的保持白色；
         // 颜色按有值动作的点选先后紧凑分配（第 1 个淡红、第 2 个淡绿…），滑到 0 会自动退回白色
         val colored = pickedOrder.filter { (values[it] ?: 0f) > 0f }
@@ -233,9 +234,12 @@ class WorkoutLogActivity : AppCompatActivity() {
     private fun refreshWheelHeader() {
         val unit = units[activeName] ?: ""
         val cur = values[activeName] ?: 0f
-        val cum = (baseTotals[activeName] ?: 0f) + cur
+        val saved = baseTotals[activeName] ?: 0f
         tvActiveName.text = label(activeName)
-        tvActiveCum.text = "今日累计：${WorkoutStore.fmtValue(cum)} $unit"
+        // 已记录数与日历/周汇总一致；本次待保存的量单独标出「保存后」
+        tvActiveCum.text = if (cur > 0f)
+            "今日已记 ${WorkoutStore.fmtValue(saved)} $unit · 保存后 ${WorkoutStore.fmtValue(saved + cur)} $unit"
+        else "今日已记 ${WorkoutStore.fmtValue(saved)} $unit"
     }
 
     private fun tagBg(selected: Boolean, bgColor: Int) = GradientDrawable().apply {
