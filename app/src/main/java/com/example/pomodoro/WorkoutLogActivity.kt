@@ -1,13 +1,17 @@
 package com.example.pomodoro
 
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -231,13 +235,16 @@ class WorkoutLogActivity : AppCompatActivity() {
             val item = g.items.firstOrNull { it.name == name } ?: continue
             idx++
             total += item.value
-            detailList.addView(buildDetailRow(
+            val row = buildDetailRow(
                 title = "第 $idx 组",
                 value = if (item.weight > 0) "${item.weight}kg · ${WorkoutStore.fmtValue(item.value)} ${item.unit}"
                         else "${WorkoutStore.fmtValue(item.value)} ${item.unit}",
                 time = g.time,
                 dp = dp
-            ))
+            )
+            // 点某一组：直接弹键盘改这一组的数值，不用回滚轮页
+            row.setOnClickListener { editGroupValue(g, item) }
+            detailList.addView(row)
         }
 
         if (idx == 0) {
@@ -274,7 +281,54 @@ class WorkoutLogActivity : AppCompatActivity() {
         }
 
         tvActiveCum.text = "今日已记 ${WorkoutStore.fmtValue(total)} $unit · 共 $idx 组"
-        tvHint.text = "再点一次「$name」返回滚轮输入"
+        tvHint.text = "点某一组可直接改数值 · 再点一次「$name」返回滚轮输入"
+    }
+
+    /** 点击明细里的某一组：弹键盘修改该组数值，确定后写回记录并刷新明细与今日累计 */
+    private fun editGroupValue(group: WorkoutStore.WorkoutGroup, item: WorkoutStore.WorkoutItem) {
+        val dp = resources.displayMetrics.density
+        val isTime = isTimeUnit(item.unit)
+        val edit = EditText(this).apply {
+            inputType = if (isTime) InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                        else InputType.TYPE_CLASS_NUMBER
+            setText(WorkoutStore.fmtValue(item.value))
+            setSelection(text.length)
+            textSize = 20f
+            gravity = Gravity.CENTER
+            hint = "单位：${item.unit}"
+            setPadding(0, (dp * 8).toInt(), 0, (dp * 8).toInt())
+        }
+        val box = FrameLayout(this).apply {
+            setPadding((dp * 24).toInt(), (dp * 4).toInt(), (dp * 24).toInt(), 0)
+            addView(edit, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("修改第 ${group.time} 这一组 · ${item.name}")
+            .setView(box)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("保存", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val v = edit.text.toString().trim().toFloatOrNull()
+                if (v == null || v <= 0f) {
+                    Toast.makeText(this, "请输入大于 0 的数字", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                if (WorkoutStore.updateItemValue(prefs, group.id, item.name, v)) {
+                    baseTotals.clear()
+                    baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
+                    refreshAllTags()
+                    refreshDetail()
+                    Toast.makeText(this, "已改为 ${WorkoutStore.fmtValue(v)} ${item.unit}", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, "没找到这一组记录", Toast.LENGTH_SHORT).show()
+                }
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
     }
 
     /** 明细列表的一行：左「第 N 组」+ 时间，右数值 */
@@ -311,7 +365,7 @@ class WorkoutLogActivity : AppCompatActivity() {
             gravity = Gravity.END
         }
         val tvTime = TextView(this).apply {
-            text = time
+            text = if (time.isNotEmpty()) "$time · 点改" else "点此修改"
             textSize = 11f
             setTextColor(0xFF999999.toInt())
             gravity = Gravity.END

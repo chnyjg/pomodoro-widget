@@ -156,6 +156,28 @@ object WorkoutStore {
         prefs.edit().putString(KEY_LOG, arr.toString()).apply()
     }
 
+    /** 修改某一组里某个动作的数值（明细页点某一组直接用键盘改） */
+    fun updateItemValue(prefs: SharedPreferences, groupId: Long, name: String, newValue: Float): Boolean {
+        try {
+            val arr = JSONArray(prefs.getString(KEY_LOG, "[]") ?: "[]")
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                if (o.optLong("id", 0L) != groupId) continue
+                val itemsArr = o.optJSONArray("items") ?: return false
+                for (j in 0 until itemsArr.length()) {
+                    val it = itemsArr.optJSONObject(j) ?: continue
+                    if (it.optString("name", "").trim() == name) {
+                        it.put("value", newValue.toDouble())
+                        prefs.edit().putString(KEY_LOG, arr.toString()).apply()
+                        return true
+                    }
+                }
+                return false
+            }
+        } catch (_: Exception) { }
+        return false
+    }
+
     fun deleteGroup(prefs: SharedPreferences, id: Long) {
         val arr = JSONArray(prefs.getString(KEY_LOG, "[]") ?: "[]")
         val kept = JSONArray()
