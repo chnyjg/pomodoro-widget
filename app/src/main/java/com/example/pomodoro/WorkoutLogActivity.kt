@@ -306,10 +306,16 @@ class WorkoutLogActivity : AppCompatActivity() {
         val dialog = AlertDialog.Builder(this)
             .setTitle("修改第 ${group.time} 这一组 · ${item.name}")
             .setView(box)
+            .setNeutralButton("删除", null)
             .setNegativeButton("取消", null)
             .setPositiveButton("保存", null)
             .create()
         dialog.setOnShowListener {
+            // 删除键标红，点后二次确认，避免误触丢数据
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).apply {
+                setTextColor(0xFFD32F2F.toInt())
+                setOnClickListener { confirmRemoveGroupItem(group, item, dialog) }
+            }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val v = edit.text.toString().trim().toFloatOrNull()
                 if (v == null || v <= 0f) {
@@ -329,6 +335,31 @@ class WorkoutLogActivity : AppCompatActivity() {
             }
         }
         dialog.show()
+    }
+
+    /** 删除确认：删掉这一组里当前动作的记录（该组删空则整组移除） */
+    private fun confirmRemoveGroupItem(
+        group: WorkoutStore.WorkoutGroup,
+        item: WorkoutStore.WorkoutItem,
+        editDialog: AlertDialog
+    ) {
+        AlertDialog.Builder(this)
+            .setTitle("删除这一组？")
+            .setMessage("将删除 ${group.time} 这组里的「${item.name} ${WorkoutStore.fmtValue(item.value)} ${item.unit}」，删除后无法恢复。")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("删除") { _, _ ->
+                if (WorkoutStore.removeItemFromGroup(prefs, group.id, item.name)) {
+                    baseTotals.clear()
+                    baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
+                    refreshAllTags()
+                    refreshDetail()
+                    Toast.makeText(this, "已删除这一组", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, "没找到这一组记录", Toast.LENGTH_SHORT).show()
+                }
+                editDialog.dismiss()
+            }
+            .show()
     }
 
     /** 明细列表的一行：左「第 N 组」+ 时间，右数值 */

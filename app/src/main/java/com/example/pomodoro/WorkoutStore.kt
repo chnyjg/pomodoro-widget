@@ -178,6 +178,37 @@ object WorkoutStore {
         return false
     }
 
+    /** 删除某一组里某个动作的记录；该组删空后整组一并删除 */
+    fun removeItemFromGroup(prefs: SharedPreferences, groupId: Long, name: String): Boolean {
+        try {
+            val arr = JSONArray(prefs.getString(KEY_LOG, "[]") ?: "[]")
+            val keptGroups = JSONArray()
+            var changed = false
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                if (o.optLong("id", 0L) != groupId) { keptGroups.put(o); continue }
+                val itemsArr = o.optJSONArray("items") ?: JSONArray()
+                val keptItems = JSONArray()
+                var removed = false
+                for (j in 0 until itemsArr.length()) {
+                    val it = itemsArr.optJSONObject(j) ?: continue
+                    if (it.optString("name", "").trim() == name) { removed = true; continue }
+                    keptItems.put(it)
+                }
+                if (!removed) { keptGroups.put(o); continue }
+                changed = true
+                if (keptItems.length() > 0) {
+                    o.put("items", keptItems)
+                    keptGroups.put(o)
+                }
+                // items 删空：整组丢弃，不计入组数
+            }
+            if (changed) prefs.edit().putString(KEY_LOG, keptGroups.toString()).apply()
+            return changed
+        } catch (_: Exception) { }
+        return false
+    }
+
     fun deleteGroup(prefs: SharedPreferences, id: Long) {
         val arr = JSONArray(prefs.getString(KEY_LOG, "[]") ?: "[]")
         val kept = JSONArray()
