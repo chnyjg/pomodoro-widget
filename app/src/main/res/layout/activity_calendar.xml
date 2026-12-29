@@ -28,12 +28,19 @@
         android:padding="8dp"
         android:layout_marginBottom="12dp">
 
-        <Button
+        <!-- 用 TextView 不用 Button：主题 Button 自带最小高度/内边距，会把箭头裁成一半 -->
+        <TextView
             android:id="@+id/btn_prev_month"
-            android:layout_width="48dp"
+            android:layout_width="44dp"
             android:layout_height="40dp"
+            android:gravity="center"
+            android:includeFontPadding="false"
             android:text="‹"
-            android:textSize="22sp" />
+            android:textSize="28sp"
+            android:textColor="#444444"
+            android:background="@drawable/nav_btn_bg"
+            android:clickable="true"
+            android:focusable="true" />
 
         <TextView
             android:id="@+id/tv_month"
@@ -45,12 +52,18 @@
             android:textSize="18sp"
             android:textStyle="bold" />
 
-        <Button
+        <TextView
             android:id="@+id/btn_next_month"
-            android:layout_width="48dp"
+            android:layout_width="44dp"
             android:layout_height="40dp"
+            android:gravity="center"
+            android:includeFontPadding="false"
             android:text="›"
-            android:textSize="22sp" />
+            android:textSize="28sp"
+            android:textColor="#444444"
+            android:background="@drawable/nav_btn_bg"
+            android:clickable="true"
+            android:focusable="true" />
     </LinearLayout>
 
     <!-- 星期表头 -->

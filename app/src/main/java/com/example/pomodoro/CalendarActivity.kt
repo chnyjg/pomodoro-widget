@@ -8,7 +8,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
-import android.widget.Button
 import android.widget.GridView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -48,8 +47,8 @@ class CalendarActivity : AppCompatActivity() {
         month = now.get(Calendar.MONTH)
         todayKey = TimerService.todayStr()
 
-        findViewById<Button>(R.id.btn_prev_month).setOnClickListener { shiftMonth(-1) }
-        findViewById<Button>(R.id.btn_next_month).setOnClickListener { shiftMonth(1) }
+        findViewById<TextView>(R.id.btn_prev_month).setOnClickListener { shiftMonth(-1) }
+        findViewById<TextView>(R.id.btn_next_month).setOnClickListener { shiftMonth(1) }
 
         grid.adapter = CellAdapter()
         grid.setOnItemClickListener { _, _, position, _ ->
