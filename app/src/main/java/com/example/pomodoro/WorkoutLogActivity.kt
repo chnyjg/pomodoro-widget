@@ -26,6 +26,15 @@ class WorkoutLogActivity : AppCompatActivity() {
         private const val MAX_VALUE = 999   // 个数类单组上限
         private const val MAX_MINUTE = 99   // 时间类分钟上限
         private const val SEC_INDEX_MAX = 11 // 0~55 秒，5 秒一档共 12 档
+
+        // 本次点选过的动作按点选顺序上不同底色（前两个：淡红 / 淡绿），未点选保持白色
+        private val PICK_COLORS = intArrayOf(
+            0xFFFFD9D9.toInt(), // 淡红
+            0xFFD9F2D9.toInt(), // 淡绿
+            0xFFFFE8C8.toInt(), // 淡橙
+            0xFFD6E8FF.toInt(), // 淡蓝
+            0xFFEEDBFF.toInt()  // 淡紫
+        )
     }
 
     private lateinit var prefs: SharedPreferences
@@ -43,6 +52,7 @@ class WorkoutLogActivity : AppCompatActivity() {
     private val weights = HashMap<String, Int>()             // 动作名 -> 负重kg（0 为自重）
     private val baseTotals = HashMap<String, Float>()        // 动作名 -> 今日已记录合计
     private val tagViews = HashMap<String, TextView>()       // 动作名 -> 标签视图
+    private val pickedOrder = ArrayList<String>()             // 本次点选过的动作，按点选先后排序（用于染色）
     private var activeName = ""
 
     private fun isTimeUnit(unit: String) = unit == "秒" || unit == "分钟"
@@ -61,6 +71,8 @@ class WorkoutLogActivity : AppCompatActivity() {
         val wheelContainer = findViewById<LinearLayout>(R.id.wheel_container)
         tvActiveName = findViewById(R.id.tv_active_name)
         tvActiveCum = findViewById(R.id.tv_active_cum)
+        // 返回：不保存，按来源返回桌面（悬浮窗进入）或上一页（设置页/当天明细）
+        findViewById<Button>(R.id.btn_back).setOnClickListener { returnToOrigin() }
 
         findViewById<TextView>(R.id.tv_title).text =
             if (date == TimerService.todayStr()) "记录本组运动" else "补录运动"
@@ -149,6 +161,7 @@ class WorkoutLogActivity : AppCompatActivity() {
     /** 切换当前动作：时间类显示分+秒双轮，个数类显示单轮，并恢复已填的值 */
     private fun select(name: String) {
         moveTagToFront(name)
+        if (!pickedOrder.contains(name)) pickedOrder.add(name)
         activeName = name
         val unit = units[name] ?: ""
         val isTime = isTimeUnit(unit)
@@ -195,7 +208,9 @@ class WorkoutLogActivity : AppCompatActivity() {
         val cum = (baseTotals[name] ?: 0f) + cur
         val selected = name == activeName
         tag.text = "${label(name)}\n本次 ${WorkoutStore.fmtValue(cur)} · 今日 ${WorkoutStore.fmtValue(cum)}"
-        tag.background = tagBg(selected)
+        val pickIdx = pickedOrder.indexOf(name)
+        val bgColor = if (pickIdx >= 0) PICK_COLORS[pickIdx % PICK_COLORS.size] else 0xFFFFFFFF.toInt()
+        tag.background = tagBg(selected, bgColor)
         tag.setTextColor(if (selected) 0xFF1B5E20.toInt() else 0xFF333333.toInt())
     }
 
@@ -207,10 +222,22 @@ class WorkoutLogActivity : AppCompatActivity() {
         tvActiveCum.text = "今日累计：${WorkoutStore.fmtValue(cum)} $unit"
     }
 
-    private fun tagBg(selected: Boolean) = GradientDrawable().apply {
-        setColor(if (selected) 0xFFE8F5E9.toInt() else 0xFFFFFFFF.toInt())
-        setStroke(2, if (selected) 0xFF4CAF50.toInt() else 0xFFE0E0E0.toInt())
+    private fun tagBg(selected: Boolean, bgColor: Int) = GradientDrawable().apply {
+        setColor(bgColor)
+        setStroke(if (selected) 3 else 2, if (selected) 0xFF4CAF50.toInt() else 0xFFE0E0E0.toInt())
         cornerRadius = 10f
+    }
+
+    /** 离开记录页：从悬浮窗进入的回桌面，其余来源 finish 返回上一页（设置页 / 当天明细） */
+    private fun returnToOrigin() {
+        if (fromFloat) {
+            try {
+                startActivity(Intent(Intent.ACTION_MAIN)
+                    .addCategory(Intent.CATEGORY_HOME)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) { }
+        }
+        finish()
     }
 
     private fun save() {
@@ -227,12 +254,9 @@ class WorkoutLogActivity : AppCompatActivity() {
         ).show()
         if (fromFloat) {
             // 从悬浮窗木鱼进入的：保存后直接回桌面（看到悬浮窗），不回到设置页
-            try {
-                startActivity(Intent(Intent.ACTION_MAIN)
-                    .addCategory(Intent.CATEGORY_HOME)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (_: Exception) { }
+            returnToOrigin()
+        } else {
+            finish()
         }
-        finish()
     }
 }

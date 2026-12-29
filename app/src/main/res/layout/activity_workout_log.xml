@@ -115,13 +115,30 @@
         </LinearLayout>
     </LinearLayout>
 
-    <Button
-        android:id="@+id/btn_save_group"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="50dp"
-        android:text="保存这一组"
-        android:textSize="17sp"
-        android:layout_marginTop="10dp" />
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="10dp">
+
+        <Button
+            android:id="@+id/btn_back"
+            android:layout_width="0dp"
+            android:layout_height="50dp"
+            android:layout_weight="1"
+            android:text="返回"
+            android:textSize="17sp"
+            android:layout_marginEnd="6dp" />
+
+        <Button
+            android:id="@+id/btn_save_group"
+            android:layout_width="0dp"
+            android:layout_height="50dp"
+            android:layout_weight="1.4"
+            android:text="保存这一组"
+            android:textSize="17sp"
+            android:layout_marginStart="6dp" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/tv_empty"
