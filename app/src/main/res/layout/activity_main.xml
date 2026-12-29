@@ -168,6 +168,44 @@
                 android:textSize="20sp" />
         </LinearLayout>
 
+        <!-- 铃声音量（直接调系统闹钟音量：铃声走闹钟声轨，按音量键默认调的是媒体音量） -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="#ffffff"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:layout_marginBottom="10dp">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="铃声音量（闹钟音量）"
+                android:textSize="16sp" />
+            <Button
+                android:id="@+id/btn_ring_vol_minus"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:text="-"
+                android:textSize="20sp" />
+            <TextView
+                android:id="@+id/tv_ring_vol"
+                android:layout_width="56dp"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="0%"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+            <Button
+                android:id="@+id/btn_ring_vol_plus"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:text="+"
+                android:textSize="20sp" />
+        </LinearLayout>
+
         <!-- 工作用时 -->
         <LinearLayout
             android:layout_width="match_parent"

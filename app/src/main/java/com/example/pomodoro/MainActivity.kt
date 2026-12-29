@@ -3,13 +3,16 @@ package com.example.pomodoro
 import android.Manifest
 import android.app.AlertDialog
 import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.KeyEvent
 import android.view.View
 import android.widget.Button
 import android.widget.Switch
@@ -138,6 +141,19 @@ class MainActivity : AppCompatActivity() {
             if (ringTimes < 5) { ringTimes++; tvRingTimes.text = ringTimes.toString(); syncSetting("ringTimes", ringTimes) }
         }
 
+        // 铃声音量：铃声走系统「闹钟音量」声轨，平时按音量键调的是媒体音量所以没反应；
+        // 这里直接调闹钟音量，铃声大小立即生效（系统级设置，会保留）
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val tvRingVol = findViewById<TextView>(R.id.tv_ring_vol)
+        findViewById<Button>(R.id.btn_ring_vol_minus).setOnClickListener {
+            am.adjustStreamVolume(AudioManager.STREAM_ALARM, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+            showRingVolume(am, tvRingVol)
+        }
+        findViewById<Button>(R.id.btn_ring_vol_plus).setOnClickListener {
+            am.adjustStreamVolume(AudioManager.STREAM_ALARM, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+            showRingVolume(am, tvRingVol)
+        }
+
         // 悬浮窗背景模式：点击循环切换 普通 → 透明 → 玻璃
         // 兼容旧版本的 transparent 布尔 key
         bgMode = if (prefs.contains("bgMode")) prefs.getInt("bgMode", TimerService.BG_MODE_NORMAL)
@@ -199,6 +215,31 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         findViewById<TextView>(R.id.tv_exercise_count).text =
             "${WorkoutStore.loadExercises(prefs).size} 个动作"
+        showRingVolume(getSystemService(Context.AUDIO_SERVICE) as AudioManager,
+            findViewById(R.id.tv_ring_vol))
+    }
+
+    /** 刷新「铃声音量」百分比显示（系统闹钟音量） */
+    private fun showRingVolume(am: AudioManager, tv: TextView) {
+        val cur = am.getStreamVolume(AudioManager.STREAM_ALARM)
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+        tv.text = if (max > 0) "${cur * 100 / max}%" else "0%"
+    }
+
+    /** 试听响铃时拦截音量键，改为调「闹钟音量」，按音量键就能直接听到铃声变大变小 */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (::preview.isInitialized && preview.isRunning && previewKind == "ring" &&
+            (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+        ) {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val dir = if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
+            am.adjustStreamVolume(AudioManager.STREAM_ALARM, dir, AudioManager.FLAG_SHOW_UI)
+            val tv = findViewById<TextView>(R.id.tv_ring_vol)
+            showRingVolume(am, tv)
+            Toast.makeText(this, "铃声音量（闹钟音量）：${tv.text}", Toast.LENGTH_SHORT).show()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onPause() {
@@ -219,7 +260,7 @@ class MainActivity : AppCompatActivity() {
         previewKind = kind
         if (kind == "ring") {
             preview.startRing(ringTimes)
-            Toast.makeText(this, "试听：响铃 $ringTimes 次（再点一次停止）", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "试听：响铃 $ringTimes 次（按音量键调铃声大小，再点一次停止）", Toast.LENGTH_SHORT).show()
         } else {
             preview.startVibrate(ringTimes)
             Toast.makeText(this, "试听：震动 $ringTimes 次（再点一次停止）", Toast.LENGTH_SHORT).show()

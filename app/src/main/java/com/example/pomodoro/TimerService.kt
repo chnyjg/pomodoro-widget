@@ -394,21 +394,33 @@ class TimerService : Service() {
         mediaPlayer = null
     }
 
-    /** 震动（ALARM 声轨穿透 DND，按系统版本分级） */
+    /** 震动：默认走普通震动（任何模式都能震）；仅勿扰模式且已获授权时才用闹钟声轨尝试穿透 */
     private fun vibrateAlarm(pattern: LongArray) {
         try {
             val v = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                v.vibrate(VibrationEffect.createWaveform(pattern, -1),
-                    VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                v.vibrate(VibrationEffect.createWaveform(pattern, -1),
-                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val effect = VibrationEffect.createWaveform(pattern, -1)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && inDndWithAccess()) {
+                    v.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+                } else {
+                    v.vibrate(effect)
+                }
             } else {
                 @Suppress("DEPRECATION")
                 v.vibrate(pattern, -1)
             }
         } catch (_: Exception) { }
+    }
+
+    /** 是否处于勿扰模式且已获「修改勿扰设置」授权 */
+    private fun inDndWithAccess(): Boolean {
+        return try {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.isNotificationPolicyAccessGranted &&
+                nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
+        } catch (_: Exception) {
+            false
+        }
     }
 
     // 停止“时间到”提醒：只止住响铃与震动，不改变计时/暂停状态
