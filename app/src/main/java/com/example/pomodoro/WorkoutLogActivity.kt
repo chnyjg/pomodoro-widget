@@ -36,6 +36,7 @@ class WorkoutLogActivity : AppCompatActivity() {
     private lateinit var wheelSecond: WheelPicker
     private lateinit var tvActiveName: TextView
     private lateinit var tvActiveCum: TextView
+    private lateinit var tagList: LinearLayout
 
     private val values = LinkedHashMap<String, Float>()      // 动作名 -> 本次值（个/总秒数/分钟数）
     private val units = LinkedHashMap<String, String>()      // 动作名 -> 单位
@@ -53,7 +54,7 @@ class WorkoutLogActivity : AppCompatActivity() {
         fromFloat = intent.getBooleanExtra(EXTRA_FROM_FLOAT, false)
 
         val exercises = WorkoutStore.loadExercises(prefs)
-        val tagList = findViewById<LinearLayout>(R.id.tag_list)
+        tagList = findViewById(R.id.tag_list)
         val btnSave = findViewById<Button>(R.id.btn_save_group)
         val tvEmpty = findViewById<TextView>(R.id.tv_empty)
         val wheelContainer = findViewById<LinearLayout>(R.id.wheel_container)
@@ -145,6 +146,7 @@ class WorkoutLogActivity : AppCompatActivity() {
 
     /** 切换当前动作：时间类显示分+秒双轮，个数类显示单轮，并恢复已填的值 */
     private fun select(name: String) {
+        moveTagToFront(name)
         activeName = name
         val unit = units[name] ?: ""
         val isTime = isTimeUnit(unit)
@@ -166,6 +168,16 @@ class WorkoutLogActivity : AppCompatActivity() {
         }
         for (key in tagViews.keys) refreshTag(key)
         refreshWheelHeader()
+    }
+
+    /** 点过的动作提到标签第一行，并记住顺序，下次打开还是这个次序 */
+    private fun moveTagToFront(name: String) {
+        val tag = tagViews[name] ?: return
+        if (tagList.indexOfChild(tag) == 0) return
+        val lp = tag.layoutParams
+        tagList.removeView(tag)
+        tagList.addView(tag, 0, lp)
+        WorkoutStore.moveExerciseToFront(prefs, name)
     }
 
     private fun refreshTag(name: String) {

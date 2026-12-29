@@ -27,12 +27,14 @@ object WorkoutStore {
 
     private const val KEY_EXERCISES = "exercise_defs"
     private const val KEY_LOG = "workout_log"
+    private const val WALL_SQUAT = "靠墙静蹲"
+    private const val OLD_WALL_SQUAT = "靠墙深蹲"
 
     /** 用户提到的常见动作，首次进入时预置；用户删空后不重复恢复 */
     private val DEFAULT_EXERCISES = listOf(
         Exercise("引体向上", "个"),
         Exercise("俯卧撑", "个"),
-        Exercise("靠墙深蹲", "秒"),
+        Exercise("靠墙静蹲", "秒"),
         Exercise("健腹轮", "个"),
         Exercise("深蹲", "个")
     )
@@ -44,7 +46,7 @@ object WorkoutStore {
             saveExercises(prefs, DEFAULT_EXERCISES)
             return DEFAULT_EXERCISES
         }
-        return try {
+        val list = try {
             val arr = JSONArray(prefs.getString(KEY_EXERCISES, "[]") ?: "[]")
             (0 until arr.length()).mapNotNull { i ->
                 val o = arr.optJSONObject(i) ?: return@mapNotNull null
@@ -55,6 +57,46 @@ object WorkoutStore {
         } catch (_: Exception) {
             emptyList()
         }
+        // 旧名迁移：靠墙深蹲 -> 靠墙静蹲（动作定义与历史记录一并改，只触发一次）
+        if (list.any { it.name == OLD_WALL_SQUAT }) {
+            val migrated = list
+                .map { if (it.name == OLD_WALL_SQUAT) Exercise(WALL_SQUAT, it.unit) else it }
+                .distinctBy { it.name }
+            saveExercises(prefs, migrated)
+            renameInLog(prefs, OLD_WALL_SQUAT, WALL_SQUAT)
+            return migrated
+        }
+        return list
+    }
+
+    /** 把动作挪到第一位（记录页点选后提到最前，方便下次点选） */
+    fun moveExerciseToFront(prefs: SharedPreferences, name: String) {
+        val list = loadExercises(prefs).toMutableList()
+        val idx = list.indexOfFirst { it.name == name }
+        if (idx <= 0) return
+        val e = list.removeAt(idx)
+        list.add(0, e)
+        saveExercises(prefs, list)
+    }
+
+    /** 历史日志条目里的动作名批量改名 */
+    private fun renameInLog(prefs: SharedPreferences, from: String, to: String) {
+        try {
+            val arr = JSONArray(prefs.getString(KEY_LOG, "[]") ?: "[]")
+            var changed = false
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val itemsArr = o.optJSONArray("items") ?: continue
+                for (j in 0 until itemsArr.length()) {
+                    val it = itemsArr.optJSONObject(j) ?: continue
+                    if (it.optString("name", "") == from) {
+                        it.put("name", to)
+                        changed = true
+                    }
+                }
+            }
+            if (changed) prefs.edit().putString(KEY_LOG, arr.toString()).apply()
+        } catch (_: Exception) { }
     }
 
     fun saveExercises(prefs: SharedPreferences, list: List<Exercise>) {
