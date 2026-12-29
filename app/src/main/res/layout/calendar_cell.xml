@@ -22,4 +22,12 @@
         android:textSize="11sp"
         android:textColor="#E54B4B" />
 
+    <TextView
+        android:id="@+id/tv_workout"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text=""
+        android:textSize="10sp"
+        android:textColor="#2E7D32" />
+
 </LinearLayout>

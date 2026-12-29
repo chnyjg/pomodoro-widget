@@ -1,0 +1,187 @@
+package com.example.pomodoro
+
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
+/**
+ * 运动记录数据层（全部存本地 SharedPreferences，不引数据库）。
+ *
+ * 数据模型：
+ * - 动作定义 exercise_defs：[{"name":"引体向上","unit":"个"}, ...]，单位取 个/秒/分钟
+ * - 运动日志 workout_log：[{"id":123,"date":"2026-12-29","time":"14:30",
+ *     "items":[{"name":"引体向上","unit":"个","value":12}, ...]}, ...]
+ *   一条日志 = 一次休息（5 分钟）里做的「一组」动作。item 里冗余存 unit 快照，
+ *   这样以后改了动作单位，历史记录仍能按当时的单位正确显示。
+ */
+object WorkoutStore {
+
+    val UNITS = arrayOf("个", "秒", "分钟")
+
+    data class Exercise(val name: String, val unit: String)
+    data class WorkoutItem(val name: String, val unit: String, val value: Float)
+    data class WorkoutGroup(val id: Long, val date: String, val time: String, val items: List<WorkoutItem>)
+
+    private const val KEY_EXERCISES = "exercise_defs"
+    private const val KEY_LOG = "workout_log"
+
+    /** 用户提到的常见动作，首次进入时预置；用户删空后不重复恢复 */
+    private val DEFAULT_EXERCISES = listOf(
+        Exercise("引体向上", "个"),
+        Exercise("俯卧撑", "个"),
+        Exercise("靠墙深蹲", "秒"),
+        Exercise("健腹轮", "个"),
+        Exercise("深蹲", "个")
+    )
+
+    // ---------- 动作定义 ----------
+
+    fun loadExercises(prefs: SharedPreferences): List<Exercise> {
+        if (!prefs.contains(KEY_EXERCISES)) {
+            saveExercises(prefs, DEFAULT_EXERCISES)
+            return DEFAULT_EXERCISES
+        }
+        return try {
+            val arr = JSONArray(prefs.getString(KEY_EXERCISES, "[]") ?: "[]")
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val name = o.optString("name", "").trim()
+                val unit = o.optString("unit", "个")
+                if (name.isEmpty()) null else Exercise(name, if (unit in UNITS) unit else "个")
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveExercises(prefs: SharedPreferences, list: List<Exercise>) {
+        val arr = JSONArray()
+        for (e in list) {
+            arr.put(JSONObject().put("name", e.name).put("unit", e.unit))
+        }
+        prefs.edit().putString(KEY_EXERCISES, arr.toString()).apply()
+    }
+
+    // ---------- 运动日志 ----------
+
+    fun loadGroups(prefs: SharedPreferences): List<WorkoutGroup> {
+        return try {
+            val arr = JSONArray(prefs.getString(KEY_LOG, "[]") ?: "[]")
+            (0 until arr.length()).mapNotNull groupLoop@{ i ->
+                val o = arr.optJSONObject(i) ?: return@groupLoop null
+                val itemsArr = o.optJSONArray("items") ?: JSONArray()
+                val items = (0 until itemsArr.length()).mapNotNull itemLoop@{ j ->
+                    val it = itemsArr.optJSONObject(j) ?: return@itemLoop null
+                    val name = it.optString("name", "").trim()
+                    val value = it.optDouble("value", 0.0).toFloat()
+                    if (name.isEmpty() || value <= 0f) null
+                    else WorkoutItem(name, it.optString("unit", "个"), value)
+                }
+                if (items.isEmpty()) null else WorkoutGroup(
+                    id = o.optLong("id", 0L),
+                    date = o.optString("date", ""),
+                    time = o.optString("time", ""),
+                    items = items
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun addGroup(prefs: SharedPreferences, date: String, time: String, items: List<WorkoutItem>) {
+        if (items.isEmpty()) return
+        val arr = JSONArray(prefs.getString(KEY_LOG, "[]") ?: "[]")
+        val obj = JSONObject()
+            .put("id", System.currentTimeMillis())
+            .put("date", date)
+            .put("time", time)
+        val itemsArr = JSONArray()
+        for (it in items) {
+            itemsArr.put(JSONObject()
+                .put("name", it.name)
+                .put("unit", it.unit)
+                .put("value", it.value.toDouble()))
+        }
+        obj.put("items", itemsArr)
+        arr.put(obj)
+        prefs.edit().putString(KEY_LOG, arr.toString()).apply()
+    }
+
+    fun deleteGroup(prefs: SharedPreferences, id: Long) {
+        val arr = JSONArray(prefs.getString(KEY_LOG, "[]") ?: "[]")
+        val kept = JSONArray()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            if (o.optLong("id", 0L) != id) kept.put(o)
+        }
+        prefs.edit().putString(KEY_LOG, kept.toString()).apply()
+    }
+
+    fun groupsOn(prefs: SharedPreferences, date: String): List<WorkoutGroup> =
+        loadGroups(prefs).filter { it.date == date }.sortedBy { it.time }
+
+    /** 指定日期所在周（周一~周日）的日期区间 */
+    fun weekRange(date: String): Pair<String, String> {
+        val c = Calendar.getInstance()
+        try {
+            val parts = date.split("-").map { it.toInt() }
+            c.set(parts[0], parts[1] - 1, parts[2])
+        } catch (_: Exception) {
+            // 用今天
+        }
+        // 周一=0 ... 周日=6
+        val dow = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7
+        val monday = Calendar.getInstance().apply {
+            set(c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH))
+            add(Calendar.DAY_OF_MONTH, -dow)
+        }
+        val sunday = Calendar.getInstance().apply {
+            set(monday.get(Calendar.YEAR), monday.get(Calendar.MONTH), monday.get(Calendar.DAY_OF_MONTH))
+            add(Calendar.DAY_OF_MONTH, 6)
+        }
+        return formatDate(monday) to formatDate(sunday)
+    }
+
+    fun formatDate(c: Calendar): String = String.format(
+        Locale.US, "%04d-%02d-%02d",
+        c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH)
+    )
+
+    fun nowTime(): String = SimpleDateFormat("HH:mm", Locale.US).format(Calendar.getInstance().time)
+
+    /** 数值显示：整数不带小数点，小数保留最多一位 */
+    fun fmtValue(v: Float): String =
+        if (v - v.toLong().toFloat() < 0.001f) v.toLong().toString()
+        else String.format(Locale.US, "%.1f", v)
+
+    data class WeekSummary(
+        val groupCount: Int,
+        /** 动作名 -> (合计, 单位)，按动作定义顺序排列 */
+        val totals: List<Triple<String, Float, String>>
+    )
+
+    /** 一周汇总：总组数 + 每个动作各自合计（单位混用不能相加，故按动作分别统计） */
+    fun weekSummary(prefs: SharedPreferences, date: String): WeekSummary {
+        val (start, end) = weekRange(date)
+        val groups = loadGroups(prefs).filter { it.date in start..end }
+        val acc = LinkedHashMap<String, Pair<Float, String>>()
+        for (g in groups) {
+            for (it in g.items) {
+                val prev = acc[it.name]
+                acc[it.name] = ((prev?.first ?: 0f) + it.value) to it.unit
+            }
+        }
+        // 按当前动作定义顺序输出，再补上历史里已删掉的动作
+        val order = loadExercises(prefs).map { it.name }
+        val sortedNames = order.filter { it in acc } + (acc.keys - order)
+        val totals = sortedNames.map { name ->
+            val (v, u) = acc[name]!!
+            Triple(name, v, u)
+        }
+        return WeekSummary(groups.size, totals)
+    }
+}

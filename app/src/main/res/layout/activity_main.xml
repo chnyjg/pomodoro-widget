@@ -28,6 +28,44 @@
             android:visibility="gone"
             android:layout_marginBottom="8dp" />
 
+        <!-- 运动记录入口（休息时做的动作） -->
+        <Button
+            android:id="@+id/btn_record_workout"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:text="＋ 记录本组运动"
+            android:textSize="17sp"
+            android:background="#2E7D32"
+            android:textColor="#ffffff"
+            android:layout_marginBottom="10dp" />
+
+        <LinearLayout
+            android:id="@+id/row_exercises"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="#ffffff"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:layout_marginBottom="10dp">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="运动动作设置 ›"
+                android:textSize="16sp" />
+            <TextView
+                android:id="@+id/tv_exercise_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textSize="13sp"
+                android:textColor="#888" />
+        </LinearLayout>
+
         <!-- 响铃 -->
         <LinearLayout
             android:layout_width="match_parent"

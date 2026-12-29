@@ -1,6 +1,7 @@
 package com.example.pomodoro
 
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -9,24 +10,28 @@ import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.GridView
+import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import java.util.Calendar
 
-/** 番茄日历：按日期展示每天完成的番茄数（只读），可前后翻月 */
+/** 番茄日历：按日期展示每天完成的番茄数与运动组数，可前后翻月、点某天看明细 */
 class CalendarActivity : AppCompatActivity() {
 
     private lateinit var prefs: SharedPreferences
     private lateinit var grid: GridView
     private lateinit var tvMonth: TextView
     private lateinit var tvTotal: TextView
+    private lateinit var weekSummary: LinearLayout
     private var year = 0
     private var month = 0          // Calendar 月份，0~11
     private var cells = listOf<Cell>()
     private var todayKey = ""
 
-    data class Cell(val key: String, val day: Int, val count: Int, val isCurrentMonth: Boolean)
+    data class Cell(
+        val key: String, val day: Int,
+        val count: Int, val workouts: Int, val isCurrentMonth: Boolean
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,6 +41,7 @@ class CalendarActivity : AppCompatActivity() {
         grid = findViewById(R.id.calendar_grid)
         tvMonth = findViewById(R.id.tv_month)
         tvTotal = findViewById(R.id.tv_month_total)
+        weekSummary = findViewById(R.id.week_summary)
 
         val now = Calendar.getInstance()
         year = now.get(Calendar.YEAR)
@@ -49,7 +55,9 @@ class CalendarActivity : AppCompatActivity() {
         grid.setOnItemClickListener { _, _, position, _ ->
             val c = cells[position]
             if (!c.isCurrentMonth) return@setOnItemClickListener
-            Toast.makeText(this, "${month + 1}月${c.day}日：${c.count} 个番茄", Toast.LENGTH_SHORT).show()
+            startActivity(Intent(this, WorkoutDayActivity::class.java).apply {
+                putExtra(WorkoutDayActivity.EXTRA_DATE, c.key)
+            })
         }
 
         render()
@@ -74,17 +82,22 @@ class CalendarActivity : AppCompatActivity() {
         val daysInMonth = first.getActualMaximum(Calendar.DAY_OF_MONTH)
 
         // 前置空格（用空 key 占位，不显示、不可点）
-        repeat(firstDayOfWeek) { list.add(Cell("", 0, 0, false)) }
+        repeat(firstDayOfWeek) { list.add(Cell("", 0, 0, 0, false)) }
         var total = 0
         for (d in 1..daysInMonth) {
             val key = String.format("%04d-%02d-%02d", year, month + 1, d)
             val count = TimerService.tomatoesOn(prefs, key)
+            val workouts = WorkoutStore.groupsOn(prefs, key).size
             total += count
-            list.add(Cell(key, d, count, true))
+            list.add(Cell(key, d, count, workouts, true))
         }
         cells = list
         tvTotal.text = "本月共 $total 个番茄"
         (grid.adapter as CellAdapter).notifyDataSetChanged()
+
+        // 本周运动汇总（按今天所在周，与翻月无关）
+        weekSummary.removeAllViews()
+        WorkoutDayActivity.appendWeekSummary(this, prefs, todayKey, weekSummary)
     }
 
     private inner class CellAdapter : BaseAdapter() {
@@ -98,14 +111,17 @@ class CalendarActivity : AppCompatActivity() {
             val c = cells[position]
             val tvDay = v.findViewById<TextView>(R.id.tv_day)
             val tvCount = v.findViewById<TextView>(R.id.tv_count)
+            val tvWorkout = v.findViewById<TextView>(R.id.tv_workout)
             if (!c.isCurrentMonth) {
                 tvDay.text = ""
                 tvCount.text = ""
+                tvWorkout.text = ""
                 v.setBackgroundColor(0x00000000)
                 v.isClickable = false
             } else {
                 tvDay.text = c.day.toString()
                 tvCount.text = if (c.count > 0) "🍅${c.count}" else ""
+                tvWorkout.text = if (c.workouts > 0) "💪${c.workouts}" else ""
                 // 今天高亮，有番茄的日期数字加粗变红
                 if (c.key == todayKey) {
                     v.setBackgroundColor(0xFFE8F5E9.toInt())

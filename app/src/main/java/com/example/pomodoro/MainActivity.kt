@@ -103,7 +103,21 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, CalendarActivity::class.java))
         }
 
+        // 运动记录入口
+        findViewById<Button>(R.id.btn_record_workout).setOnClickListener {
+            startActivity(Intent(this, WorkoutLogActivity::class.java))
+        }
+        findViewById<View>(R.id.row_exercises).setOnClickListener {
+            startActivity(Intent(this, ExerciseConfigActivity::class.java))
+        }
+
         refreshButton()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        findViewById<TextView>(R.id.tv_exercise_count).text =
+            "${WorkoutStore.loadExercises(prefs).size} 个动作"
     }
 
     private fun hasOverlay() = Settings.canDrawOverlays(this)
