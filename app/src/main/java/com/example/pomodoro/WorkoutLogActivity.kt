@@ -53,6 +53,7 @@ class WorkoutLogActivity : AppCompatActivity() {
     private val baseTotals = HashMap<String, Float>()        // 动作名 -> 今日已记录合计
     private val tagViews = HashMap<String, TextView>()       // 动作名 -> 标签视图
     private val pickedOrder = ArrayList<String>()             // 本次点选过的动作，按点选先后排序（用于染色）
+    private val pinnedOrder = ArrayList<String>()             // 已固定排位的动作：点选即排在已固定动作之后，不再互相挤动
     private var activeName = ""
 
     private fun isTimeUnit(unit: String) = unit == "秒" || unit == "分钟"
@@ -160,7 +161,7 @@ class WorkoutLogActivity : AppCompatActivity() {
 
     /** 切换当前动作：时间类显示分+秒双轮，个数类显示单轮，并恢复已填的值 */
     private fun select(name: String) {
-        moveTagToFront(name)
+        pinTag(name)
         if (!pickedOrder.contains(name)) pickedOrder.add(name)
         activeName = name
         val unit = units[name] ?: ""
@@ -185,14 +186,22 @@ class WorkoutLogActivity : AppCompatActivity() {
         refreshWheelHeader()
     }
 
-    /** 点过的动作提到标签第一行，并记住顺序，下次打开还是这个次序 */
-    private fun moveTagToFront(name: String) {
+    /**
+     * 固定排位：首次点选的动作追加到「已固定区」末尾（第 1 个点选排第 1 行、第 2 个排第 2 行……），
+     * 之后点别的动作不会把已排好的挤下去；已固定过的再次点击不再移动。顺序持久化，下次打开保持。
+     */
+    private fun pinTag(name: String) {
         val tag = tagViews[name] ?: return
-        if (tagList.indexOfChild(tag) == 0) return
-        val lp = tag.layoutParams
-        tagList.removeView(tag)
-        tagList.addView(tag, 0, lp)
-        WorkoutStore.moveExerciseToFront(prefs, name)
+        if (pinnedOrder.contains(name)) return
+        val target = pinnedOrder.size
+        val curIdx = tagList.indexOfChild(tag)
+        if (curIdx != target) {
+            val lp = tag.layoutParams
+            tagList.removeView(tag)
+            tagList.addView(tag, target, lp)
+            WorkoutStore.pinExerciseAt(prefs, name, target)
+        }
+        pinnedOrder.add(name)
     }
 
     /** 动作显示名：负重动作带上重量，如「哑铃深蹲 10kg（个）」 */

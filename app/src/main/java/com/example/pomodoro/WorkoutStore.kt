@@ -71,13 +71,13 @@ object WorkoutStore {
         return list
     }
 
-    /** 把动作挪到第一位（记录页点选后提到最前，方便下次点选） */
-    fun moveExerciseToFront(prefs: SharedPreferences, name: String) {
+    /** 把动作移到指定位置（记录页点选时固定排位：追加到已固定动作之后，不再互相挤动） */
+    fun pinExerciseAt(prefs: SharedPreferences, name: String, index: Int) {
         val list = loadExercises(prefs).toMutableList()
-        val idx = list.indexOfFirst { it.name == name }
-        if (idx <= 0) return
-        val e = list.removeAt(idx)
-        list.add(0, e)
+        val cur = list.indexOfFirst { it.name == name }
+        if (cur < 0 || cur == index) return
+        val e = list.removeAt(cur)
+        list.add(index.coerceIn(0, list.size), e)
         saveExercises(prefs, list)
     }
 
