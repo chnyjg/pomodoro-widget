@@ -143,6 +143,7 @@ class WorkoutLogController(
             val name = activeName
             if (name.isNotEmpty() && !isTimeUnit(units[name] ?: "")) {
                 values[name] = idx.toFloat()
+                if (!pickedOrder.contains(name)) pickedOrder.add(name)
                 refreshAllTags()
                 refreshWheelHeader()
             }
@@ -152,6 +153,7 @@ class WorkoutLogController(
             if (name.isNotEmpty() && isTimeUnit(units[name] ?: "")) {
                 val totalSec = wheelMinute.value * 60 + wheelSecond.value * 5
                 values[name] = if (units[name] == "秒") totalSec.toFloat() else totalSec / 60f
+                if (!pickedOrder.contains(name)) pickedOrder.add(name)
                 refreshAllTags()
                 refreshWheelHeader()
             }
@@ -528,15 +530,19 @@ class WorkoutLogController(
     }
 
     private fun save() {
+        // 默认选中的当前动作也要保存：不用先点标签，直接滑好数字点保存即可
+        val names = LinkedHashSet<String>()
+        names.addAll(pickedOrder)
+        if (activeName.isNotEmpty()) names.add(activeName)
         val items = mutableListOf<WorkoutStore.WorkoutItem>()
-        for (name in pickedOrder) {
+        for (name in names) {
             val v = values[name] ?: 0f
             if (v > 0f) items.add(WorkoutStore.WorkoutItem(name, units[name] ?: "", v, weights[name] ?: 0))
         }
         WorkoutStore.addGroup(prefs, date, WorkoutStore.nowTime(), items)
         baseTotals.clear()
         baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
-        for (name in pickedOrder) values[name] = 0f
+        for (name in names) values[name] = 0f
         pickedOrder.clear()
         select(activeName, userPick = false)
     }
