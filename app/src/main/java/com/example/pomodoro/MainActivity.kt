@@ -46,10 +46,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etNote: EditText
     private lateinit var btnNoteDelete: View
     private var notes = mutableListOf<NoteItem>()
-    // 便签小标签配色，与运动动作标签一致
+    // 便签小标签配色：未选中用浅粉彩（压下去的感觉），选中用同色相饱和深色高亮
     private val noteColors = intArrayOf(
         0xFFFFD9D9.toInt(), 0xFFD9F2D9.toInt(), 0xFFFFE8C8.toInt(),
         0xFFD6E8FF.toInt(), 0xFFEEDBFF.toInt()
+    )
+    private val noteHiColors = intArrayOf(
+        0xFFEF5350.toInt(), 0xFF43A047.toInt(), 0xFFFFA726.toInt(),
+        0xFF42A5F5.toInt(), 0xFFAB47BC.toInt()
     )
     private var editingNoteId = 0L
     private var activeTab = 0
@@ -474,10 +478,12 @@ class MainActivity : AppCompatActivity() {
         val gap = dp(8)
         for ((idx, n) in notes.withIndex()) {
             val sel = n.id == editingNoteId
-            val base = noteColors[idx % noteColors.size]
+            val hi = noteHiColors[idx % noteHiColors.size]
+            val lo = noteColors[idx % noteColors.size]
             val tv = TextView(this).apply {
                 // 标签只保留形状和颜色，不显示文字
-                background = noteItemBg(if (sel) base else dimColor(base))
+                // 选中：饱和深色高亮；未选中：浅粉彩压暗
+                background = noteItemBg(if (sel) hi else lo)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { selectNote(n) }
