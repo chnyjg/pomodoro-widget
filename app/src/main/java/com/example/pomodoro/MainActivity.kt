@@ -55,6 +55,11 @@ class MainActivity : AppCompatActivity() {
         0xFFEF5350.toInt(), 0xFF43A047.toInt(), 0xFFFFA726.toInt(),
         0xFF42A5F5.toInt(), 0xFFAB47BC.toInt()
     )
+    // 输入区跟随选中标签的浅色（高亮低饱和）
+    private val noteEditorColors = intArrayOf(
+        0xFFFFEBEE.toInt(), 0xFFE8F5E9.toInt(), 0xFFFFF3E0.toInt(),
+        0xFFE3F2FD.toInt(), 0xFFF3E5F5.toInt()
+    )
     private var editingNoteId = 0L
     private var activeTab = 0
     private lateinit var workout: WorkoutLogController
@@ -472,14 +477,26 @@ class MainActivity : AppCompatActivity() {
     /** 所有标签同一形状：左侧半圆圆头、右侧正方形贴着输入区，不写字 */
     private fun noteItemBg(color: Int) = NoteTagDrawable(color)
 
+    /** 输入区背景：左两角直角（贴标签）、右两角 8dp 圆角 */
+    private fun noteEditorBg(color: Int) = GradientDrawable().apply {
+        setColor(color)
+        val r = 8f * resources.displayMetrics.density
+        cornerRadii = floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
+    }
+
     private fun renderNotes() {
         noteList.removeAllViews()
         val itemH = dp(40)
         val gap = dp(8)
+        etNote.background = noteEditorBg(Color.WHITE)
         for ((idx, n) in notes.withIndex()) {
             val sel = n.id == editingNoteId
             val hi = noteHiColors[idx % noteHiColors.size]
             val lo = noteColors[idx % noteColors.size]
+            if (sel) {
+                // 输入区跟着选中标签换同色系浅底，一眼对应上
+                etNote.background = noteEditorBg(noteEditorColors[idx % noteEditorColors.size])
+            }
             val tv = TextView(this).apply {
                 // 标签只保留形状和颜色，不显示文字
                 // 选中：饱和深色高亮；未选中：浅粉彩压暗
