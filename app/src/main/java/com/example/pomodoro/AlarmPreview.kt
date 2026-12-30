@@ -58,8 +58,14 @@ class AlarmPreview(private val context: Context) {
     private fun playOne() {
         if (!running) return
         if (vibrateOnly) {
-            vibrateAlarm(longArrayOf(0, 300))
-            onOneFinished()
+            // 只震动：震 300ms 算一遍；注意不能震完立刻 cancel，否则马达刚启动就被取消，完全感觉不到
+            vibrateAlarm(longArrayOf(0, VIBRATE_MS))
+            played++
+            if (played < times) {
+                handler.postDelayed(nextRunnable, VIBRATE_MS + RING_GAP_MS)
+            } else {
+                endNaturally()   // 最后一遍让震动自己走完，不 cancel
+            }
             return
         }
         try {
@@ -106,7 +112,14 @@ class AlarmPreview(private val context: Context) {
         if (!running) return
         played++
         if (played < times) handler.postDelayed(nextRunnable, RING_GAP_MS)
-        else stop()
+        else endNaturally()
+    }
+
+    /** 正常播完/震完：只清理状态，不调用 vibrator.cancel()，避免把最后一遍震动掐断 */
+    private fun endNaturally() {
+        running = false
+        handler.removeCallbacks(nextRunnable)
+        releasePlayer()
     }
 
     private fun canBypassDnd(): Boolean =
@@ -150,5 +163,6 @@ class AlarmPreview(private val context: Context) {
 
     companion object {
         private const val RING_GAP_MS = 800L   // 与 TimerService 的遍间间隔一致
+        private const val VIBRATE_MS = 300L    // 每遍震动时长
     }
 }

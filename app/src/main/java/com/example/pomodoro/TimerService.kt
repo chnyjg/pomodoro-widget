@@ -80,6 +80,7 @@ class TimerService : Service() {
     private var alerting = false              // 是否正处于“时间到”提醒中（响铃/震动）
     private var ringsPlayed = 0               // 本次提醒已播完几声（一声 = 系统铃音里完整的一记“叮”）
     private val RING_GAP_MS = 800L            // 两声之间的间隔（毫秒）
+    private val VIBRATE_MS = 300L             // 每遍震动时长（毫秒）
     private val ALERT_TIMEOUT_MS = 180_000L   // 兜底超时：异常卡住时强制止铃（正常几声很快结束）
     private val alertTimeout = Runnable { stopAlerting() }  // 超时后自动止铃/止震
     private val ringRunnable = Runnable { ringOnce() }      // 播放下一遍铃声的任务（可被 removeCallbacks 取消）
@@ -321,11 +322,12 @@ class TimerService : Service() {
     /** 播放一记完整的“叮”（不循环），开头配一次短震；播完由 completion 回调决定是否继续下一声 */
     private fun ringOnce() {
         if (!alerting) return
-        if (prefVibrate) vibrateAlarm(longArrayOf(0, 300))   // 每遍开头配一次短震
+        if (prefVibrate) vibrateAlarm(longArrayOf(0, VIBRATE_MS))   // 每遍开头配一次短震
 
         if (!prefRing) {
-            // 只震动不响铃：震一下即算一遍，间隔后进入下一遍
-            onOneRingFinished()
+            // 只震动不响铃：震一下算一遍；等这遍震完 + 间隔后再进入下一遍
+            // （不能震完立即结束/取消，否则最后一遍会被 cancel() 掐断，完全感觉不到）
+            onOneVibrateFinished()
             return
         }
 
@@ -384,7 +386,18 @@ class TimerService : Service() {
         if (ringsPlayed < ringTimes) {
             handler.postDelayed(ringRunnable, RING_GAP_MS)   // 间隔后播放下一遍
         } else {
-            stopAlerting()   // 响够遍数，结束提醒
+            endAlerting()   // 响够遍数，自然结束
+        }
+    }
+
+    /** 只震动模式的一遍结束后：等到震动走完再加间隔，进入下一遍或自然结束 */
+    private fun onOneVibrateFinished() {
+        if (!alerting) return
+        ringsPlayed++
+        if (ringsPlayed < ringTimes) {
+            handler.postDelayed(ringRunnable, VIBRATE_MS + RING_GAP_MS)
+        } else {
+            endAlerting()
         }
     }
 
@@ -423,7 +436,16 @@ class TimerService : Service() {
         }
     }
 
-    // 停止“时间到”提醒：只止住响铃与震动，不改变计时/暂停状态
+    // 自然结束提醒（遍数已播完）：只清状态，不调用 vibrator.cancel()，让最后一遍 300ms 震动完整走完
+    private fun endAlerting() {
+        if (!alerting) return
+        handler.removeCallbacks(alertTimeout)
+        handler.removeCallbacks(ringRunnable)
+        releasePlayer()
+        alerting = false
+    }
+
+    // 停止“时间到”提醒：只止住响铃与震动，不改变计时/暂停状态（用户手动点停时用，会立即掐断震动）
     private fun stopAlerting() {
         if (!alerting) return
         handler.removeCallbacks(alertTimeout)      // 取消待触发的自动超时
