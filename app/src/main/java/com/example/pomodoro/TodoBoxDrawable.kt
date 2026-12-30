@@ -30,18 +30,20 @@ class TodoBoxDrawable(private val sizePx: Int, private val checked: Boolean) : D
 
     override fun draw(canvas: Canvas) {
         val b = bounds
-        val w = b.width().toFloat()
-        val h = b.height().toFloat()
-        if (w <= 0f || h <= 0f) return
+        // ImageSpan 不一定会先给 Drawable 设 bounds，空 bounds 时按固有尺寸兜底，否则整块什么都不会画
+        val w = if (b.width() > 0) b.width().toFloat() else sizePx.toFloat()
+        val h = if (b.height() > 0) b.height().toFloat() else sizePx.toFloat()
+        val left = if (b.width() > 0) b.left.toFloat() else 0f
+        val top = if (b.height() > 0) b.top.toFloat() else 0f
         val pad = sizePx * 0.09f + 0.5f
-        rect.set(b.left + pad, b.top + pad, b.right - pad, b.bottom - pad)
+        rect.set(left + pad, top + pad, left + w - pad, top + h - pad)
         val radius = w * 0.22f
         canvas.drawRoundRect(rect, radius, radius, boxPaint)
         if (checked) {
             path.reset()
-            path.moveTo(rect.left + w * 0.23f, b.top + h * 0.54f)
-            path.lineTo(rect.left + w * 0.44f, b.top + h * 0.73f)
-            path.lineTo(rect.left + w * 0.78f, b.top + h * 0.28f)
+            path.moveTo(rect.left + w * 0.23f, top + h * 0.54f)
+            path.lineTo(rect.left + w * 0.44f, top + h * 0.73f)
+            path.lineTo(rect.left + w * 0.78f, top + h * 0.28f)
             canvas.drawPath(path, checkPaint)
         }
     }
