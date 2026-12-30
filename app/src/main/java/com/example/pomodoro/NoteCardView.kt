@@ -106,14 +106,14 @@ class NoteCardView(context: Context) : FrameLayout(context) {
         }
     }
 
-    /** 在可见区域右边缘画卷起的纸卷：左侧投影 + 圆柱渐变 + 端面弧线 */
+    /** 在可见区域右边缘画卷起的纸卷：哑光纸面（无高光反射）+ 纤维纹理 + 左侧投影 */
     private fun drawRoll(canvas: Canvas, w: Float) {
         val f = rollFraction
         if (f <= 0.01f || w <= 0f) return
         val h = height.toFloat()
         if (h <= 0f) return
-        val rollW = 13f * density * f
-        val shadowW = 8f * density * f
+        val rollW = 22f * density * f
+        val shadowW = 11f * density * f
         val left = (w - rollW).coerceAtLeast(0f)
 
         // 卷起部分投在纸面上的阴影（左侧）
@@ -123,25 +123,43 @@ class NoteCardView(context: Context) : FrameLayout(context) {
         )
         canvas.drawRect(left - shadowW, 0f, left, h, rollShadowPaint)
 
-        // 圆柱卷筒：暗-亮-暗横向渐变
-        val dark = blend(bgColor, 0xFF000000.toInt(), 0.20f)
-        val light = blend(bgColor, 0xFFFFFFFF.toInt(), 0.70f)
-        val mid = blend(bgColor, 0xFFFFFFFF.toInt(), 0.20f)
+        // 哑光纸卷：中间接近纸本色、两侧渐暗，只用暗部塑形，不加白色高光
+        val dark = blend(bgColor, 0xFF000000.toInt(), 0.17f)
+        val mid = blend(bgColor, 0xFF000000.toInt(), 0.02f)
+        val dark2 = blend(bgColor, 0xFF000000.toInt(), 0.21f)
         rollPaint.shader = LinearGradient(
             left, 0f, w, 0f,
-            intArrayOf(dark, light, mid, dark),
-            floatArrayOf(0f, 0.30f, 0.66f, 1f),
+            intArrayOf(dark, mid, mid, dark2),
+            floatArrayOf(0f, 0.36f, 0.64f, 1f),
             Shader.TileMode.CLAMP
         )
         val r = rollW / 2f
         rollRect.set(left, 0f, w, h)
         canvas.drawRoundRect(rollRect, r, r, rollPaint)
-
-        // 卷口：卷筒上下两端画一道细弧线，像纸张卷边的端面
         rollPaint.shader = null
+
+        // 纸张纤维纹理：淡淡的横向细纹，位置按行号固定错开，避免闪烁
         rollPaint.style = Paint.Style.STROKE
         rollPaint.strokeWidth = 1f * density
-        rollPaint.color = blend(bgColor, 0xFF000000.toInt(), 0.12f)
+        rollPaint.color = blend(bgColor, 0xFF000000.toInt(), 0.06f)
+        val step = 5f * density
+        var y = r * 0.4f + step
+        var i = 0
+        while (y < h - r * 0.4f - step) {
+            val frac = ((i * 37) % 11) / 11f
+            val startFrac = 0.10f + 0.22f * frac
+            val endFrac = 0.68f + 0.22f * (((i * 53) % 7) / 7f)
+            canvas.drawLine(
+                left + rollW * startFrac, y,
+                left + rollW * endFrac, y,
+                rollPaint
+            )
+            y += step
+            i++
+        }
+
+        // 卷口：卷筒左缘一条细线，像纸张卷边的端面
+        rollPaint.color = blend(bgColor, 0xFF000000.toInt(), 0.13f)
         canvas.drawLine(left + r, r, left + r, h - r, rollPaint)
         rollPaint.style = Paint.Style.FILL
     }
