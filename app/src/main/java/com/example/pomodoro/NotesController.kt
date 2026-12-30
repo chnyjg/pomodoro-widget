@@ -65,6 +65,7 @@ class NotesController(
     private var downSelEnd = 0
     private var lockedY = 0f
     private var touchMoved = false
+    private var swallowTouch = false   // 点击恢复删除键时作废本次触摸，避免对已移除的旧卡片继续处理
     private var pendingCardId = 0L
     private var lastTargetIndex = -1
     private val shiftDelta = HashMap<Long, Float>()   // 拖动时其他纸让位的位移（便签 id -> 位移）
@@ -335,9 +336,12 @@ class NotesController(
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (pendingDelete) {
+                    // 恢复原状会重建整叠便签，本次触摸的旧视图已脱离窗口；后续 MOVE/UP 一律忽略
                     cancelPendingDelete()
+                    swallowTouch = true
                     return true
                 }
+                swallowTouch = false
                 dragging = false
                 armedDelete = false
                 touchMoved = false
@@ -357,6 +361,7 @@ class NotesController(
                 return false
             }
             MotionEvent.ACTION_MOVE -> {
+                if (swallowTouch) return true
                 if (dragging) {
                     handleDrag(ev)
                     return true
@@ -372,6 +377,7 @@ class NotesController(
                 }
                 // 不必长按：按住便签条直接向左滑，即露出删除键
                 if (touchMoved) {
+                    if (!card.isAttachedToWindow) return true
                     val dx = ev.rawX - downX
                     val dy = ev.rawY - downY
                     if (dx < -dp(28) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.2f) {
@@ -394,6 +400,10 @@ class NotesController(
             }
             MotionEvent.ACTION_UP -> {
                 longPress?.let { edit.removeCallbacks(it) }
+                if (swallowTouch) {
+                    swallowTouch = false
+                    return true
+                }
                 if (dragging) {
                     finishDrag()
                     return true
@@ -405,6 +415,10 @@ class NotesController(
             }
             MotionEvent.ACTION_CANCEL -> {
                 longPress?.let { edit.removeCallbacks(it) }
+                if (swallowTouch) {
+                    swallowTouch = false
+                    return true
+                }
                 if (dragging) finishDrag()
                 return false
             }
@@ -432,6 +446,10 @@ class NotesController(
 
     private fun handleDrag(ev: MotionEvent) {
         val card = dragCard ?: return
+        if (!card.isAttachedToWindow) {
+            resetDragState()
+            return
+        }
         val dx = ev.rawX - downX
         val dy = ev.rawY - downY
         val threshold = dp(28).toFloat()
@@ -505,6 +523,10 @@ class NotesController(
 
     private fun positionDeleteButton(card: FrameLayout) {
         val btn = deleteBtn ?: return
+        if (!card.isAttachedToWindow) {
+            hideDeleteButton()
+            return
+        }
         val cardLoc = IntArray(2)
         card.getLocationInWindow(cardLoc)
         val rootLoc = IntArray(2)
