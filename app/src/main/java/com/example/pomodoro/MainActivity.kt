@@ -457,34 +457,39 @@ class MainActivity : AppCompatActivity() {
         renderNotes()
     }
 
-    private fun noteItemBg(color: Int, selected: Boolean) = GradientDrawable().apply {
+    /** 颜色压暗一级，用于未选中标签 */
+    private fun dimColor(color: Int, factor: Float = 0.86f): Int {
+        val r = ((color shr 16 and 0xFF) * factor).toInt().coerceIn(0, 255)
+        val g = ((color shr 8 and 0xFF) * factor).toInt().coerceIn(0, 255)
+        val b = ((color and 0xFF) * factor).toInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    }
+
+    /** 所有标签同一形状：左侧上下圆角、右侧直角无描边，始终紧贴输入区 */
+    private fun noteItemBg(color: Int) = GradientDrawable().apply {
         setColor(color)
-        if (selected) {
-            // 选中标签右侧两角为直角、无描边，紧贴输入框连成一体
-            val r = 8f * resources.displayMetrics.density
-            cornerRadii = floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
-        } else {
-            cornerRadius = 8f
-            setStroke(2, 0xFFE0E0E0.toInt())
-        }
+        val r = 8f * resources.displayMetrics.density
+        cornerRadii = floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
     }
 
     private fun renderNotes() {
         noteList.removeAllViews()
         val itemH = dp(48)
         val gap = dp(8)
-        val sideGap = dp(10)
         for ((idx, n) in notes.withIndex()) {
             val sel = n.id == editingNoteId
+            val base = noteColors[idx % noteColors.size]
             val tv = TextView(this).apply {
                 text = NoteStore.shortTitle(n.text)
                 textSize = 15f
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER
-                background = noteItemBg(noteColors[idx % noteColors.size], sel)
-                setTextColor(if (sel) 0xFF1B5E20.toInt() else 0xFF333333.toInt())
+                // 形状一律连体；选中用原色高光，未选中压暗一级
+                background = noteItemBg(if (sel) base else dimColor(base))
+                setTextColor(if (sel) 0xFF1B5E20.toInt() else 0xFF444444.toInt())
                 setTypeface(null, if (sel) Typeface.BOLD else Typeface.NORMAL)
+                // 用色差和字重区分选中，不用阴影（阴影会投到右侧输入区，破坏连体）
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { selectNote(n) }
@@ -492,16 +497,15 @@ class MainActivity : AppCompatActivity() {
             noteList.addView(tv, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, itemH
             ).apply {
-                // 最后一个标签紧贴下方「＋」，不留竖缝
-                bottomMargin = if (idx == notes.lastIndex) 0 else gap
-                marginEnd = if (sel) 0 else sideGap
+                // 标签之间紧贴，不脱开、不留缝
+                bottomMargin = 0
+                marginEnd = 0
             })
         }
         val add = TextView(this).apply {
             text = "＋"
             textSize = 20f
             gravity = Gravity.CENTER
-            // 与选中标签同形状：右侧直角、无描边，紧贴输入区连成一体
             background = GradientDrawable().apply {
                 setColor(0xFFF1F8E9.toInt())
                 val r = 8f * resources.displayMetrics.density
