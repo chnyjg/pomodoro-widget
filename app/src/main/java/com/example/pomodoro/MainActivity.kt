@@ -403,7 +403,8 @@ class MainActivity : AppCompatActivity() {
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-            setColor(Color.parseColor(if (selected) "#f0f0f2" else "#e4e4e8"))
+            // 未选中取底部按钮同款灰 #d6d7d7（AppCompat button_material_light），与选中 #f0f0f2 拉开明度差
+            setColor(Color.parseColor(if (selected) "#f0f0f2" else "#d6d7d7"))
         }
     }
 
@@ -433,7 +434,7 @@ class MainActivity : AppCompatActivity() {
             val sel = i == index
             tabViews[i].background = tabBg(sel)
             tabViews[i].setTypeface(null, if (sel) Typeface.BOLD else Typeface.NORMAL)
-            tabViews[i].setTextColor(if (sel) Color.parseColor("#1a1a1a") else Color.parseColor("#777777"))
+            tabViews[i].setTextColor(if (sel) Color.parseColor("#1a1a1a") else Color.parseColor("#555555"))
             pageViews[i].visibility = if (sel) View.VISIBLE else View.GONE
         }
         prefs.edit().putInt("activeTab", index).apply()
