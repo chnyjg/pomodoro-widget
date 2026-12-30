@@ -53,16 +53,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etNote: EditText
     private var armedDeleteId = 0L   // 长按标签后待删除的那一条（显示红叉）
     private var notes = mutableListOf<NoteItem>()
-    // 便签小标签配色：未选中用浅粉彩（压下去的感觉），选中用同色相饱和深色高亮
-    private val noteColors = intArrayOf(
-        0xFFFFD9D9.toInt(), 0xFFD9F2D9.toInt(), 0xFFFFE8C8.toInt(),
-        0xFFD6E8FF.toInt(), 0xFFEEDBFF.toInt()
-    )
-    private val noteHiColors = intArrayOf(
-        0xFFEF5350.toInt(), 0xFF43A047.toInt(), 0xFFFFA726.toInt(),
-        0xFF42A5F5.toInt(), 0xFFAB47BC.toInt()
-    )
-    // 输入区跟随选中标签的浅色（高亮低饱和）
+    // 便签配色：标签与输入区统一用高亮浅色低饱和；未选中取同色相稍压暗
     private val noteEditorColors = intArrayOf(
         0xFFFFEBEE.toInt(), 0xFFE8F5E9.toInt(), 0xFFFFF3E0.toInt(),
         0xFFE3F2FD.toInt(), 0xFFF3E5F5.toInt()
@@ -653,15 +644,17 @@ class MainActivity : AppCompatActivity() {
         noteList.removeAllViews()
         val itemH = dp(40)
         val gap = dp(8)
+        val lift = dp(6).toFloat()
         etNote.background = noteEditorBg(Color.WHITE)
+        etNote.elevation = 0f
         for ((idx, n) in notes.withIndex()) {
             val sel = n.id == editingNoteId
             val armed = n.id == armedDeleteId
-            val hi = noteHiColors[idx % noteHiColors.size]
-            val lo = noteColors[idx % noteColors.size]
+            val base = noteEditorColors[idx % noteEditorColors.size]
             if (sel) {
-                // 输入区跟着选中标签换同色系浅底，一眼对应上
-                etNote.background = noteEditorBg(noteEditorColors[idx % noteEditorColors.size])
+                // 输入区与选中标签同用一块高亮浅色低饱和底，并浮起带阴影
+                etNote.background = noteEditorBg(base)
+                etNote.elevation = lift
             }
             val tv = TextView(this).apply {
                 if (armed) {
@@ -673,9 +666,10 @@ class MainActivity : AppCompatActivity() {
                     setTextColor(Color.WHITE)
                     background = noteItemBg(0xFFE53935.toInt())
                 } else {
-                    // 标签只保留形状和颜色：选中饱和深色高亮，未选中浅粉彩压暗
-                    background = noteItemBg(if (sel) hi else lo)
+                    // 选中与输入区同色高亮浅色；未选中同色相稍压暗
+                    background = noteItemBg(if (sel) base else dimColor(base, 0.94f))
                 }
+                if (sel && !armed) elevation = lift
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {

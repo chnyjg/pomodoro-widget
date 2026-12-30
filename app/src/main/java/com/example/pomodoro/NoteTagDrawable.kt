@@ -2,6 +2,7 @@ package com.example.pomodoro
 
 import android.graphics.Canvas
 import android.graphics.ColorFilter
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -54,6 +55,13 @@ class NoteTagDrawable(
 
         canvas.drawPath(path, fillPaint)
         if (strokeWidth > 0f) canvas.drawPath(path, strokePaint)
+    }
+
+    override fun getOutline(outline: Outline) {
+        val b = bounds
+        if (b.width() <= 0 || b.height() <= 0) return
+        // 给 elevation 阴影用轮廓：整块大圆角近似左侧半圆 + 右侧方角的形状
+        outline.setRoundRect(b, b.height() / 2f)
     }
 
     override fun setAlpha(alpha: Int) {

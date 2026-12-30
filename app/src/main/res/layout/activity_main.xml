@@ -451,27 +451,36 @@
         android:layout_weight="1"
         android:orientation="vertical"
         android:padding="12dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:visibility="gone">
 
         <!-- 左竖排标签 / 右内容编辑区；选中标签无缝贴住输入框，其余标签独立 -->
         <LinearLayout
+            android:id="@+id/notes_row"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
             android:orientation="horizontal"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:baselineAligned="false">
 
             <ScrollView
                 android:layout_width="40dp"
                 android:layout_height="match_parent"
                 android:scrollbars="none"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:fillViewport="true">
 
                 <LinearLayout
                     android:id="@+id/note_list"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical" />
+                    android:orientation="vertical"
+                    android:clipChildren="false"
+                    android:clipToPadding="false" />
             </ScrollView>
 
             <EditText
