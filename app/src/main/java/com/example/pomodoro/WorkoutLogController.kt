@@ -102,6 +102,7 @@ class WorkoutLogController(
         detailList = root.findViewById(R.id.detail_list)
         tvActiveName = root.findViewById(R.id.tv_active_name)
         tvActiveCum = root.findViewById(R.id.tv_active_cum)
+        tvActiveCum.visibility = View.GONE
 
         if (exercises.isEmpty()) {
             root.findViewById<View>(R.id.wheel_area).visibility = View.GONE
@@ -329,7 +330,7 @@ class WorkoutLogController(
             detailList.addView(tvSum)
         }
 
-        tvActiveCum.text = "今日已记 ${WorkoutStore.fmtValue(total)} $unit · 共 $idx 组"
+        tvActiveCum.visibility = View.GONE
     }
 
     private fun editGroupValue(group: WorkoutStore.WorkoutGroup, item: WorkoutStore.WorkoutItem) {
@@ -474,12 +475,8 @@ class WorkoutLogController(
 
     private fun refreshTag(name: String) {
         val tag = tagViews[name] ?: return
-        val cur = values[name] ?: 0f
-        val saved = baseTotals[name] ?: 0f
         val selected = name == activeName
-        tag.text = if (saved > 0f)
-            "${label(name)}\n本次 ${WorkoutStore.fmtValue(cur)} · 今日已记 ${WorkoutStore.fmtValue(saved)}"
-        else label(name)
+        tag.text = label(name)
         val idx = if (hasRecord(name)) coloredOrder().indexOf(name) else -1
         val bgColor = if (idx >= 0) PICK_COLORS[idx % PICK_COLORS.size] else 0xFFFFFFFF.toInt()
         tag.background = tagBg(selected, bgColor)
@@ -492,13 +489,8 @@ class WorkoutLogController(
 
     private fun refreshWheelHeader() {
         if (detailMode) return
-        val unit = units[activeName] ?: ""
-        val cur = values[activeName] ?: 0f
-        val saved = baseTotals[activeName] ?: 0f
         tvActiveName.text = label(activeName)
-        tvActiveCum.text = if (cur > 0f)
-            "今日已记 ${WorkoutStore.fmtValue(saved)} $unit · 保存后 ${WorkoutStore.fmtValue(saved + cur)} $unit"
-        else "今日已记 ${WorkoutStore.fmtValue(saved)} $unit"
+        tvActiveCum.visibility = View.GONE
     }
 
     private fun tagBg(selected: Boolean, bgColor: Int) = GradientDrawable().apply {
