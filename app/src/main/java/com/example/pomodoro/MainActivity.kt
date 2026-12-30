@@ -525,10 +525,8 @@ class MainActivity : AppCompatActivity() {
             val end = if (nextAt in 0 until lineEnd) nextAt else lineEnd
             val done = at + 1 < end && s[at + 1] == '#'
             val markerEnd = if (done) at + 2 else at + 1
-            val boxDrawable = TodoBoxDrawable(dp(18), done).apply {
-                setBounds(0, 0, dp(18), dp(18))
-            }
-            val box = ImageSpan(boxDrawable, ImageSpan.ALIGN_BASELINE)
+            val boxDrawable = TodoBoxDrawable(dp(20), done, dp(4))
+            val box = CenteredImageSpan(boxDrawable)
             editable.setSpan(box, at, markerEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             if (done && markerEnd < end) {
                 editable.setSpan(
