@@ -66,6 +66,7 @@ class NotesController(
     private var downSelEnd = 0
     private var lockedY = 0f
     private var touchMoved = false
+    private var pendingCardId = 0L
     private var lastTargetIndex = -1
     private val shiftDelta = HashMap<Long, Float>()   // 拖动时其他纸让位的位移（便签 id -> 位移）
 
@@ -74,11 +75,24 @@ class NotesController(
         root.isClickable = true
         root.setOnClickListener { cancelPendingDelete() }
         stack.setOnClickListener { cancelPendingDelete() }
+        // 删除键待点状态：点空白、滚动页面都取消，避免按钮残留或错位
+        scroll.setOnTouchListener { _, ev ->
+            if (ev.actionMasked == MotionEvent.ACTION_DOWN && pendingDelete) {
+                cancelPendingDelete()
+            }
+            false
+        }
+        scroll.setOnScrollChangeListener { _, _, _, _, _ ->
+            if (pendingDelete) cancelPendingDelete()
+        }
         loadAndMigrate()
         buildDeleteButton()
     }
 
     private fun dp(v: Int): Int = (v * act.resources.displayMetrics.density).toInt()
+
+    /** 左滑删除：最多裁掉卡片右侧这么宽，刚好完整露出删除键（60dp 按钮 + 两侧留空） */
+    private fun deleteCutMax(): Int = dp(76)
 
     /** 便签纸高度按行数动态设定：空纸 3 行；有文字时 = 文字行数 + 1 行 */
     private fun updateEditHeight(edit: EditText) {
@@ -233,6 +247,13 @@ class NotesController(
             } else false
         }
         edit.setOnTouchListener { v, ev -> onEditTouch(card, edit, item.id, v, ev) }
+        // 删除键待点时，卡片位置/高度若因布局变化而改变，按钮跟着重新定位
+        card.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (pendingDelete && pendingCardId == item.id) {
+                if (card.clipBounds != null) applyDeleteClip(card, deleteCutMax().toFloat())
+                positionDeleteButton(card)
+            }
+        }
         card.addView(edit, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT
@@ -356,7 +377,7 @@ class NotesController(
                 if (touchMoved) {
                     val dx = ev.rawX - downX
                     val dy = ev.rawY - downY
-                    if (dx < -dp(36) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.2f) {
+                    if (dx < -dp(28) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.2f) {
                         edit.cancelLongPress()
                         longPress?.let { edit.removeCallbacks(it) }
                         // 还原系统可能被拖动过的光标位置
@@ -398,6 +419,8 @@ class NotesController(
         dragging = true
         armedDelete = false
         pendingDelete = false
+        pendingCardId = 0L
+        hideDeleteButton()
         dragCard = card
         dragEdit = edit
         dragId = id
@@ -414,7 +437,7 @@ class NotesController(
         val card = dragCard ?: return
         val dx = ev.rawX - downX
         val dy = ev.rawY - downY
-        val threshold = dp(36).toFloat()
+        val threshold = dp(28).toFloat()
         if (dx < -threshold) {
             if (!armedDelete) {
                 armedDelete = true
@@ -422,10 +445,9 @@ class NotesController(
                 resetOthersShift()
                 showDeleteButton()
             }
-            // 左滑删除：纸的左端和上下位置不动，只从右端逐渐裁掉，露出右侧删除键
+            // 左滑删除：纸的左端和上下位置不动，只从右端裁掉刚好露出删除键的宽度
             card.translationY = lockedY
-            val visibleW = (card.width + dx).toInt().coerceIn(dp(24), card.width)
-            card.clipBounds = Rect(0, 0, visibleW, card.height)
+            applyDeleteClip(card, (-dx - threshold).coerceIn(0f, deleteCutMax().toFloat()))
             positionDeleteButton(card)
         } else {
             if (armedDelete) {
@@ -437,6 +459,13 @@ class NotesController(
             // 其他便签纸自动让位：在目标位置空出一块空间，提示可以松手放下
             shiftOthers(targetIndexFor(card))
         }
+    }
+
+    /** 从卡片右侧裁掉 cut 像素（裁剪矩形用父坐标系，含卡片上下偏移） */
+    private fun applyDeleteClip(card: FrameLayout, cut: Float) {
+        val visibleW = (card.width - cut).toInt().coerceAtLeast(dp(24))
+        val top = card.top + card.translationY.toInt()
+        card.clipBounds = Rect(card.left, top, card.left + visibleW, top + card.height)
     }
 
     /** 拖动时其他便签纸让位：空出 targetIndex 处的插入位置（动画平滑过渡） */
@@ -489,6 +518,7 @@ class NotesController(
         val x = (cardLoc[0] - rootLoc[0] + card.width - bw - dp(8)).coerceAtLeast(0)
         val y = (cardLoc[1] - rootLoc[1] + (card.height - bh) / 2).coerceAtLeast(0)
         val lp = btn.layoutParams as FrameLayout.LayoutParams
+        if (lp.leftMargin == x && lp.topMargin == y) return
         lp.leftMargin = x
         lp.topMargin = y
         btn.layoutParams = lp
@@ -500,6 +530,9 @@ class NotesController(
         dragEdit?.parent?.requestDisallowInterceptTouchEvent(false)
         if (armedDelete) {
             pendingDelete = true
+            pendingCardId = dragId
+            // 松手后保证删除键完整露出：裁剪固定到刚好露出按钮的宽度
+            applyDeleteClip(card, deleteCutMax().toFloat())
             positionDeleteButton(card)
             return
         }
@@ -576,6 +609,7 @@ class NotesController(
         dragCard = null
         dragEdit = null
         dragId = 0L
+        pendingCardId = 0L
         armedDelete = false
         pendingDelete = false
         hideDeleteButton()
