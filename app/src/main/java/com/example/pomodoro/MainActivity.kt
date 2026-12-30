@@ -492,7 +492,8 @@ class MainActivity : AppCompatActivity() {
             noteList.addView(tv, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, itemH
             ).apply {
-                bottomMargin = gap
+                // 最后一个标签紧贴下方「＋」，不留竖缝
+                bottomMargin = if (idx == notes.lastIndex) 0 else gap
                 marginEnd = if (sel) 0 else sideGap
             })
         }
@@ -500,10 +501,11 @@ class MainActivity : AppCompatActivity() {
             text = "＋"
             textSize = 20f
             gravity = Gravity.CENTER
+            // 与选中标签同形状：右侧直角、无描边，紧贴输入区连成一体
             background = GradientDrawable().apply {
                 setColor(0xFFF1F8E9.toInt())
-                setStroke(2, 0xFFA5D6A7.toInt())
-                cornerRadius = 8f
+                val r = 8f * resources.displayMetrics.density
+                cornerRadii = floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
             }
             setTextColor(0xFF2E7D32.toInt())
             isClickable = true
@@ -511,10 +513,10 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { startNewNote() }
         }
         noteList.addView(add, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(44)
+            LinearLayout.LayoutParams.MATCH_PARENT, itemH
         ).apply {
             bottomMargin = gap
-            marginEnd = sideGap
+            marginEnd = 0
         })
     }
 
