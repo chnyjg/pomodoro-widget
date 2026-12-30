@@ -456,7 +456,7 @@
         android:visibility="gone">
 
         <!-- 左竖排标签 / 右内容编辑区；选中标签无缝贴住输入框，其余标签独立 -->
-        <LinearLayout
+        <com.example.pomodoro.NotesRowLayout
             android:id="@+id/notes_row"
             android:layout_width="match_parent"
             android:layout_height="0dp"
@@ -494,7 +494,7 @@
                 android:inputType="textMultiLine|textCapSentences"
                 android:scrollbars="vertical"
                 android:textSize="16sp" />
-        </LinearLayout>
+        </com.example.pomodoro.NotesRowLayout>
     </LinearLayout>
 
 </LinearLayout>

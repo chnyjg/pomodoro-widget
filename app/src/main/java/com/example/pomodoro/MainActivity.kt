@@ -28,6 +28,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -459,6 +460,10 @@ class MainActivity : AppCompatActivity() {
     private fun initNotes() {
         noteList = findViewById(R.id.note_list)
         etNote = findViewById(R.id.et_note)
+        // 标签列滚动时选中标签位置变化，重画联合阴影
+        (noteList.parent as? ScrollView)?.setOnScrollChangeListener { _, _, _, _, _ ->
+            findViewById<NotesRowLayout>(R.id.notes_row)?.invalidate()
+        }
         notes = NoteStore.load(prefs)
         // 输入即自动保存；任务标记 "@任务" 渲染成复选框，@#任务 表示已完成
         etNote.addTextChangedListener(object : TextWatcher {
@@ -644,17 +649,17 @@ class MainActivity : AppCompatActivity() {
         noteList.removeAllViews()
         val itemH = dp(40)
         val gap = dp(8)
-        val lift = dp(6).toFloat()
         etNote.background = noteEditorBg(Color.WHITE)
-        etNote.elevation = 0f
+        var selectedTag: View? = null
+        var selectedColor = Color.WHITE
         for ((idx, n) in notes.withIndex()) {
             val sel = n.id == editingNoteId
             val armed = n.id == armedDeleteId
             val base = noteEditorColors[idx % noteEditorColors.size]
             if (sel) {
-                // 输入区与选中标签同用一块高亮浅色低饱和底，并浮起带阴影
+                // 输入区与选中标签同用一块高亮浅色低饱和底，两者当一块整的来投外阴影
                 etNote.background = noteEditorBg(base)
-                etNote.elevation = lift
+                selectedColor = base
             }
             val tv = TextView(this).apply {
                 if (armed) {
@@ -669,7 +674,6 @@ class MainActivity : AppCompatActivity() {
                     // 选中与输入区同色高亮浅色；未选中同色相稍压暗
                     background = noteItemBg(if (sel) base else dimColor(base, 0.94f))
                 }
-                if (sel && !armed) elevation = lift
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
@@ -683,6 +687,7 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
             }
+            if (sel && !armed) selectedTag = tv
             noteList.addView(tv, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, itemH
             ).apply {
@@ -710,6 +715,9 @@ class MainActivity : AppCompatActivity() {
             bottomMargin = gap
             marginEnd = 0
         })
+        // 选中标签与输入区联合成一块投外阴影，接缝之间不再各投各的
+        findViewById<NotesRowLayout>(R.id.notes_row)
+            .setShadowTargets(selectedTag, if (selectedTag != null) etNote else null, selectedColor)
     }
 
     private fun disarmDelete() {
