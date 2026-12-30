@@ -208,7 +208,7 @@ class WorkoutLogController(
             background = GradientDrawable().apply {
                 setColor(0xFFF1F8E9.toInt())
                 setStroke(2, 0xFFA5D6A7.toInt())
-                cornerRadius = 8f
+                cornerRadius = 8 * ctx.resources.displayMetrics.density
             }
             setOnClickListener { openExerciseConfig() }
         }
@@ -502,7 +502,8 @@ class WorkoutLogController(
     private fun tagBg(selected: Boolean, bgColor: Int) = GradientDrawable().apply {
         setColor(bgColor)
         setStroke(if (selected) 3 else 2, if (selected) 0xFF4CAF50.toInt() else 0xFFE0E0E0.toInt())
-        cornerRadius = 8f
+        // cornerRadius 单位是 px，按 dp 换算成 8dp，与右侧输入框圆角一致
+        cornerRadius = 8 * ctx.resources.displayMetrics.density
     }
 
     private fun save() {
