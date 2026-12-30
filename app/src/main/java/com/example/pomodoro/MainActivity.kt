@@ -465,7 +465,7 @@ class MainActivity : AppCompatActivity() {
         return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
     }
 
-    /** 所有标签同一形状：左侧正方形、右侧半圆，不写字，始终紧贴输入区 */
+    /** 所有标签同一形状：左侧半圆圆头、右侧正方形贴着输入区，不写字 */
     private fun noteItemBg(color: Int) = NoteTagDrawable(color)
 
     private fun renderNotes() {
@@ -495,8 +495,8 @@ class MainActivity : AppCompatActivity() {
             textSize = 18f
             gravity = Gravity.CENTER
             includeFontPadding = false
-            // 「＋」居中在左侧正方形部分（右侧 20dp 是半圆头）
-            setPadding(0, 0, dp(20), 0)
+            // 「＋」居中在右侧正方形部分（左侧 20dp 是半圆圆头）
+            setPadding(dp(20), 0, 0, 0)
             background = noteItemBg(Color.parseColor("#C8E6C9"))
             setTextColor(0xFF2E7D32.toInt())
             isClickable = true
