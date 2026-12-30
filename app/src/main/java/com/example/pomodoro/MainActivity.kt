@@ -635,10 +635,10 @@ class MainActivity : AppCompatActivity() {
         return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
     }
 
-    /** 所有标签同一形状：左侧半圆圆头、右侧正方形贴着输入区，不写字；外圈勾深一档细边 */
-    private fun noteItemBg(color: Int) = NoteTagDrawable(
+    /** 所有标签同一形状：左侧半圆圆头、右侧正方形贴着输入区；描边默认用同色线勾 */
+    private fun noteItemBg(color: Int, borderColor: Int = color) = NoteTagDrawable(
         color,
-        borderColor = dimColor(color, 0.80f),
+        borderColor = borderColor,
         strokeWidth = dp(1).toFloat()
     )
 
@@ -697,13 +697,15 @@ class MainActivity : AppCompatActivity() {
                 marginEnd = 0
             })
         }
+        val addGray = Color.parseColor("#555555")
         val add = TextView(this).apply {
             text = "＋"
-            textSize = 18f
+            textSize = 26f
+            setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
             includeFontPadding = false
-            background = noteItemBg(Color.parseColor("#C8E6C9"))
-            setTextColor(0xFF2E7D32.toInt())
+            background = noteItemBg(Color.WHITE, addGray)
+            setTextColor(addGray)
             isClickable = true
             isFocusable = true
             setOnClickListener { startNewNote() }
