@@ -460,63 +460,41 @@
         <include layout="@layout/activity_workout_log" />
     </FrameLayout>
 
-    <!-- 标签三：便签（左标题列 / 右内容编辑） -->
-    <LinearLayout
+    <!-- 标签三：便签（多张彩色便签纸竖排：随输入增长、回车生成下一张、长按拖动排序、左滑删除） -->
+    <FrameLayout
         android:id="@+id/page_notes"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:orientation="vertical"
-        android:padding="12dp"
-        android:clipChildren="false"
-        android:clipToPadding="false"
         android:visibility="gone">
 
-        <!-- 左竖排标签 / 右内容编辑区；选中标签无缝贴住输入框，其余标签独立 -->
-        <com.example.pomodoro.NotesRowLayout
-            android:id="@+id/notes_row"
+        <ScrollView
+            android:id="@+id/notes_scroll"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="horizontal"
-            android:clipChildren="false"
+            android:layout_height="match_parent"
+            android:padding="12dp"
             android:clipToPadding="false"
-            android:baselineAligned="false">
+            android:clipChildren="false"
+            android:scrollbars="none">
 
-            <ScrollView
-                android:layout_width="40dp"
-                android:layout_height="match_parent"
-                android:scrollbars="none"
+            <LinearLayout
+                android:id="@+id/notes_stack"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
                 android:clipChildren="false"
-                android:clipToPadding="false"
-                android:fillViewport="true">
+                android:clipToPadding="false" />
+        </ScrollView>
 
-                <LinearLayout
-                    android:id="@+id/note_list"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:clipChildren="false"
-                    android:clipToPadding="false" />
-            </ScrollView>
-
-            <EditText
-                android:id="@+id/et_note"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@drawable/note_editor_bg"
-                android:paddingStart="16dp"
-                android:paddingTop="10dp"
-                android:paddingEnd="10dp"
-                android:paddingBottom="10dp"
-                android:gravity="top|start"
-                android:lineSpacingExtra="5dp"
-                android:inputType="textMultiLine|textCapSentences"
-                android:scrollbars="vertical"
-                android:textSize="16sp" />
-        </com.example.pomodoro.NotesRowLayout>
-    </LinearLayout>
+        <!-- 删除键浮层：盖在便签纸上方，只有红色删除键可点，其余触摸穿透到下方 -->
+        <FrameLayout
+            android:id="@+id/notes_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipChildren="true"
+            android:clickable="false"
+            android:focusable="false" />
+    </FrameLayout>
 
     <!-- 标签四：日历（原番茄设置页入口移到这里） -->
     <FrameLayout

@@ -4,11 +4,13 @@ import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class NoteItem(val id: Long, val text: String, val ts: Long)
+/** 一张便签纸：text 为这张纸上的内容，color 为配色下标（0..4） */
+data class NoteItem(val id: Long, val text: String, val ts: Long, val color: Int = 0)
 
 /** 便签数据：存在同一个 SharedPreferences 的 notes_items 键里，随邮箱备份一起导出/补回 */
 object NoteStore {
     const val KEY = "notes_items"
+    const val COLOR_COUNT = 5
 
     fun load(prefs: SharedPreferences): MutableList<NoteItem> {
         val arr = try { JSONArray(prefs.getString(KEY, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
@@ -18,10 +20,12 @@ object NoteStore {
             val text = o.optString("text", "")
             val id = o.optLong("id", 0L)
             if (id == 0L) continue
+            // 旧数据没有 color 字段：按顺序轮流分配，保证相邻纸张颜色不同
+            val color = if (o.has("color")) o.optInt("color", 0) else (i % COLOR_COUNT)
             // 点「＋」新建但还没写内容的空白标签也保留
-            list.add(NoteItem(id, text, o.optLong("ts", id)))
+            list.add(NoteItem(id, text, o.optLong("ts", id), color))
         }
-        // 按创建顺序：先写的在上，点「＋」新增的排在下方
+        // 按创建顺序：先写的在上，新增的排在下方
         list.sortWith(compareBy<NoteItem> { it.ts }.thenBy { it.id })
         return list
     }
@@ -29,7 +33,7 @@ object NoteStore {
     fun save(prefs: SharedPreferences, list: List<NoteItem>) {
         val arr = JSONArray()
         for (n in list) {
-            arr.put(JSONObject().put("id", n.id).put("text", n.text).put("ts", n.ts))
+            arr.put(JSONObject().put("id", n.id).put("text", n.text).put("ts", n.ts).put("color", n.color))
         }
         prefs.edit().putString(KEY, arr.toString()).apply()
     }
