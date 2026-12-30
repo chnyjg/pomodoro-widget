@@ -35,7 +35,7 @@ class WorkoutLogController(
         private const val MAX_MINUTE = 99   // 时间类分钟上限
         private const val SEC_INDEX_MAX = 11 // 0~55 秒，5 秒一档共 12 档
 
-        // 本次点选过的动作按点选顺序上不同底色（前两个：淡红 / 淡绿），未点选保持白色
+        // 今天已记录的动作按点选/记录顺序上不同底色（前两个：淡红 / 淡绿），今天没做的保持白色
         private val PICK_COLORS = intArrayOf(
             0xFFFFD9D9.toInt(), // 淡红
             0xFFD9F2D9.toInt(), // 淡绿
@@ -461,9 +461,9 @@ class WorkoutLogController(
         return if (w > 0) "$name ${w}kg（$unit）" else "$name（$unit）"
     }
 
+    /** 只有今天真正记录过（今日已记 > 0）才算有记录；上次预填值不算 */
     private fun hasRecord(name: String): Boolean =
-        (baseTotals[name] ?: 0f) > 0f ||
-            (pickedOrder.contains(name) && (values[name] ?: 0f) > 0f)
+        (baseTotals[name] ?: 0f) > 0f
 
     private fun coloredOrder(): List<String> {
         val res = ArrayList<String>()
@@ -477,7 +477,9 @@ class WorkoutLogController(
         val cur = values[name] ?: 0f
         val saved = baseTotals[name] ?: 0f
         val selected = name == activeName
-        tag.text = "${label(name)}\n本次 ${WorkoutStore.fmtValue(cur)} · 今日已记 ${WorkoutStore.fmtValue(saved)}"
+        tag.text = if (saved > 0f)
+            "${label(name)}\n本次 ${WorkoutStore.fmtValue(cur)} · 今日已记 ${WorkoutStore.fmtValue(saved)}"
+        else label(name)
         val idx = if (hasRecord(name)) coloredOrder().indexOf(name) else -1
         val bgColor = if (idx >= 0) PICK_COLORS[idx % PICK_COLORS.size] else 0xFFFFFFFF.toInt()
         tag.background = tagBg(selected, bgColor)
