@@ -24,36 +24,20 @@
         android:orientation="horizontal"
         android:baselineAligned="false">
 
-        <!-- 左：动作标签列（只有这里可滚动） -->
-        <LinearLayout
+        <!-- 左：动作标签列（只有这里可滚动，与右侧滚轮区等高齐平） -->
+        <ScrollView
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:orientation="vertical"
-            android:layout_marginEnd="10dp">
+            android:layout_marginEnd="10dp"
+            android:fillViewport="true">
 
-            <TextView
+            <LinearLayout
+                android:id="@+id/tag_list"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="动作"
-                android:textSize="12sp"
-                android:textColor="#888"
-                android:gravity="center"
-                android:layout_marginBottom="6dp" />
-
-            <ScrollView
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:fillViewport="true">
-
-                <LinearLayout
-                    android:id="@+id/tag_list"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical" />
-            </ScrollView>
-        </LinearLayout>
+                android:orientation="vertical" />
+        </ScrollView>
 
         <!-- 右：选中动作的大滚轮区，整块都是滑动输入区 -->
         <LinearLayout
