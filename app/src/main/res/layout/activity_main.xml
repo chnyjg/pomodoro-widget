@@ -489,8 +489,12 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:background="@drawable/note_editor_bg"
-                android:padding="10dp"
+                android:paddingStart="16dp"
+                android:paddingTop="10dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="10dp"
                 android:gravity="top|start"
+                android:lineSpacingExtra="5dp"
                 android:inputType="textMultiLine|textCapSentences"
                 android:scrollbars="vertical"
                 android:textSize="16sp" />
