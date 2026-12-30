@@ -463,7 +463,7 @@
                 android:id="@+id/btn_note_save"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
-                android:layout_weight="1.4"
+                android:layout_weight="1"
                 android:text="保存"
                 android:textSize="17sp" />
         </LinearLayout>
