@@ -59,8 +59,9 @@ object BackupHelper {
     /**
      * 把邮箱备份与本地比对，补回本地缺失的部分（不覆盖本地已有且更新的数据）：
      * - 运动日志 workout_log：按组 id 合并，本地没有的组补进来
-     * - 动作定义 exercise_defs：按动作名合并，本地没有的动作补进来
-     * - 番茄日历 tomato_day_* / tomatoCount：本地没有或备份值更大时取备份值（番茄数只增不减）
+ * - 动作定义 exercise_defs：按动作名合并，本地没有的动作补进来
+ * - 便签 notes_items：按 id 合并，本地没有的便签补进来
+ * - 番茄日历 tomato_day_* / tomatoCount：本地没有或备份值更大时取备份值（番茄数只增不减）
      * - 其他设置项：仅本地完全没有该键时补上
      */
     fun mergeMissing(prefs: SharedPreferences, json: String): MergeResult {
@@ -71,6 +72,7 @@ object BackupHelper {
         val e = prefs.edit()
         var groupsAdded = 0
         var exercisesAdded = 0
+        var notesAdded = 0
         var keysFilled = 0
 
         val keys = prefsObj.keys()
@@ -113,6 +115,23 @@ object BackupHelper {
                     }
                     if (exercisesAdded > 0) e.putString(key, localDefs.toString())
                 }
+                "notes_items" -> {
+                    val backupNotes = try { JSONArray(o.optString("v", "[]")) } catch (_: Exception) { continue }
+                    val localNotes = try { JSONArray(prefs.getString(key, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+                    val ids = HashSet<Long>()
+                    for (i in 0 until localNotes.length()) {
+                        localNotes.optJSONObject(i)?.let { ids.add(it.optLong("id", 0L)) }
+                    }
+                    for (i in 0 until backupNotes.length()) {
+                        val n = backupNotes.optJSONObject(i) ?: continue
+                        val id = n.optLong("id", 0L)
+                        if (id != 0L && ids.add(id)) {
+                            localNotes.put(n)
+                            notesAdded++
+                        }
+                    }
+                    if (notesAdded > 0) e.putString(key, localNotes.toString())
+                }
                 else -> {
                     if (key.startsWith(TimerService.PREF_TOMATO_DAY) || key == "tomatoCount") {
                         val bv = o.optInt("v", 0)
@@ -137,6 +156,7 @@ object BackupHelper {
         val parts = ArrayList<String>()
         if (groupsAdded > 0) parts.add("补回 $groupsAdded 条运动记录")
         if (exercisesAdded > 0) parts.add("补回 $exercisesAdded 个动作")
+        if (notesAdded > 0) parts.add("补回 $notesAdded 条便签")
         if (keysFilled > 0) parts.add("补回 $keysFilled 项设置/番茄数")
         return MergeResult(parts.isNotEmpty(), parts.joinToString("、"))
     }

@@ -1,0 +1,55 @@
+package com.example.pomodoro
+
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class NoteItem(val id: Long, val text: String, val ts: Long)
+
+/** 便签数据：存在同一个 SharedPreferences 的 notes_items 键里，随邮箱备份一起导出/补回 */
+object NoteStore {
+    const val KEY = "notes_items"
+
+    fun load(prefs: SharedPreferences): MutableList<NoteItem> {
+        val arr = try { JSONArray(prefs.getString(KEY, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val list = ArrayList<NoteItem>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val text = o.optString("text", "")
+            if (text.isBlank()) continue
+            val id = o.optLong("id", 0L)
+            if (id == 0L) continue
+            list.add(NoteItem(id, text, o.optLong("ts", id)))
+        }
+        list.sortByDescending { it.ts }
+        return list
+    }
+
+    fun save(prefs: SharedPreferences, list: List<NoteItem>) {
+        val arr = JSONArray()
+        for (n in list) {
+            arr.put(JSONObject().put("id", n.id).put("text", n.text).put("ts", n.ts))
+        }
+        prefs.edit().putString(KEY, arr.toString()).apply()
+    }
+
+    /** 标题取内容头一两句话，最多 22 字，超出截断 */
+    fun title(text: String): String {
+        val clean = text.replace('\r', ' ').replace('\n', ' ').replace(Regex("[ \\t]+"), " ").trim()
+        if (clean.isEmpty()) return ""
+        val limit = 22
+        var sentences = 0
+        var cut = -1
+        for (i in clean.indices) {
+            when (clean[i]) {
+                '。', '！', '？', '!', '?', '；', ';' -> {
+                    sentences++
+                    if (sentences == 2) { cut = i + 1; break }
+                }
+            }
+        }
+        val raw = if (cut in 1..limit) clean.substring(0, cut).trim()
+                  else clean.substring(0, minOf(limit, clean.length)).trim()
+        return if (clean.length > raw.length) "$raw…" else raw
+    }
+}

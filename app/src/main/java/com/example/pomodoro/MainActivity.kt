@@ -6,15 +6,20 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.TextUtils
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -36,6 +41,13 @@ class MainActivity : AppCompatActivity() {
     private var bgMode = TimerService.BG_MODE_NORMAL
     private var todayCount = 0
 
+    private lateinit var noteList: LinearLayout
+    private lateinit var etNote: EditText
+    private lateinit var btnNoteDelete: Button
+    private var notes = mutableListOf<NoteItem>()
+    private var editingNoteId = 0L
+    private var activeTab = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -43,6 +55,9 @@ class MainActivity : AppCompatActivity() {
         prefs = getSharedPreferences(TimerService.PREF, MODE_PRIVATE)
         workMin = prefs.getInt("workMin", 30)
         breakMin = prefs.getInt("breakMin", 5)
+
+        initTabs()
+        initNotes()
 
         val switchRing = findViewById<Switch>(R.id.switch_ring)
         val switchEdge = findViewById<Switch>(R.id.switch_edge_light)
@@ -144,6 +159,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         refreshButton()
+        showTab(activeTab)
     }
 
     override fun onResume() {
@@ -177,7 +193,10 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 syncRunning = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (res.merged) reloadSettingsFromPrefs()   // 补回了数据：刷新界面并把内存值对齐，避免保存时用旧值覆盖
+                if (res.merged) {
+                    reloadSettingsFromPrefs()   // 补回了数据：刷新界面并把内存值对齐，避免保存时用旧值覆盖
+                    if (activeTab == 2) { notes = NoteStore.load(prefs); renderNotes() }
+                }
             }
         }.start()
     }
@@ -328,5 +347,138 @@ class MainActivity : AppCompatActivity() {
                 action = TimerService.ACTION_APPLY_SETTINGS
             })
         } catch (_: Exception) { }
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun initTabs() {
+        activeTab = prefs.getInt("activeTab", 0).coerceIn(0, 2)
+        val tabViews = listOf(
+            findViewById<TextView>(R.id.tab_pomodoro),
+            findViewById<TextView>(R.id.tab_workout),
+            findViewById<TextView>(R.id.tab_notes)
+        )
+        tabViews.forEachIndexed { idx, tv -> tv.setOnClickListener { showTab(idx) } }
+    }
+
+    private fun showTab(index: Int) {
+        activeTab = index
+        val tabViews = listOf(
+            findViewById<TextView>(R.id.tab_pomodoro),
+            findViewById<TextView>(R.id.tab_workout),
+            findViewById<TextView>(R.id.tab_notes)
+        )
+        val pageViews = listOf(
+            findViewById<View>(R.id.page_pomodoro),
+            findViewById<View>(R.id.page_workout),
+            findViewById<View>(R.id.page_notes)
+        )
+        for (i in tabViews.indices) {
+            val sel = i == index
+            tabViews[i].setBackgroundColor(if (sel) Color.WHITE else Color.TRANSPARENT)
+            tabViews[i].setTypeface(null, if (sel) Typeface.BOLD else Typeface.NORMAL)
+            tabViews[i].setTextColor(if (sel) Color.parseColor("#1a1a1a") else Color.parseColor("#777777"))
+            pageViews[i].visibility = if (sel) View.VISIBLE else View.GONE
+        }
+        prefs.edit().putInt("activeTab", index).apply()
+        if (index == 2) {
+            notes = NoteStore.load(prefs)
+            if (editingNoteId != 0L && notes.none { it.id == editingNoteId }) {
+                editingNoteId = 0L
+                etNote.setText("")
+                btnNoteDelete.visibility = View.GONE
+            }
+            renderNotes()
+        }
+    }
+
+    private fun initNotes() {
+        noteList = findViewById(R.id.note_list)
+        etNote = findViewById(R.id.et_note)
+        btnNoteDelete = findViewById(R.id.btn_note_delete)
+        notes = NoteStore.load(prefs)
+        findViewById<View>(R.id.btn_note_save).setOnClickListener { saveNote() }
+        btnNoteDelete.setOnClickListener { deleteNote() }
+        renderNotes()
+    }
+
+    private fun renderNotes() {
+        noteList.removeAllViews()
+        val itemH = dp(52)
+        val gap = dp(6)
+        for (n in notes) {
+            val sel = n.id == editingNoteId
+            val tv = TextView(this).apply {
+                text = NoteStore.title(n.text)
+                textSize = 15f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), 0, dp(12), 0)
+                setBackgroundColor(if (sel) Color.parseColor("#E8F5E9") else Color.WHITE)
+                setTextColor(if (sel) Color.parseColor("#2E7D32") else Color.parseColor("#1a1a1a"))
+                setTypeface(null, if (sel) Typeface.BOLD else Typeface.NORMAL)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { selectNote(n) }
+            }
+            noteList.addView(tv, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, itemH
+            ).apply { bottomMargin = gap })
+        }
+        val add = TextView(this).apply {
+            text = "＋ 新便签"
+            textSize = 15f
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, dp(12), 0)
+            setBackgroundColor(Color.WHITE)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { startNewNote() }
+        }
+        noteList.addView(add, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, itemH
+        ).apply { bottomMargin = gap })
+    }
+
+    private fun selectNote(n: NoteItem) {
+        editingNoteId = n.id
+        etNote.setText(n.text)
+        etNote.setSelection(n.text.length)
+        btnNoteDelete.visibility = View.VISIBLE
+        renderNotes()
+    }
+
+    private fun startNewNote() {
+        editingNoteId = 0L
+        etNote.setText("")
+        btnNoteDelete.visibility = View.GONE
+        renderNotes()
+        etNote.requestFocus()
+    }
+
+    private fun saveNote() {
+        val text = etNote.text.toString().trim()
+        if (text.isEmpty()) return
+        if (editingNoteId != 0L) {
+            val idx = notes.indexOfFirst { it.id == editingNoteId }
+            if (idx >= 0) {
+                notes[idx] = notes[idx].copy(text = text)
+                NoteStore.save(prefs, notes)
+            }
+        } else {
+            var id = System.currentTimeMillis()
+            while (notes.any { it.id == id }) id++
+            notes.add(0, NoteItem(id, text, id))
+            NoteStore.save(prefs, notes)
+        }
+        startNewNote()
+    }
+
+    private fun deleteNote() {
+        if (editingNoteId == 0L) return
+        notes.removeAll { it.id == editingNoteId }
+        NoteStore.save(prefs, notes)
+        startNewNote()
     }
 }

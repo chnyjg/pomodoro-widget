@@ -1,24 +1,394 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:orientation="vertical"
     android:background="#f0f0f2">
+
+    <!-- 顶部标签栏 -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
+        android:layout_height="48dp"
+        android:orientation="horizontal"
+        android:background="#e4e4e8"
+        android:baselineAligned="false">
 
         <TextView
+            android:id="@+id/tab_pomodoro"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="番茄时钟"
+            android:textSize="16sp"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <TextView
+            android:id="@+id/tab_workout"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="运动"
+            android:textSize="16sp"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <TextView
+            android:id="@+id/tab_notes"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="便签"
+            android:textSize="16sp"
+            android:clickable="true"
+            android:focusable="true" />
+    </LinearLayout>
+
+    <!-- 标签一：番茄时钟设置 -->
+    <ScrollView
+        android:id="@+id/page_pomodoro"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone">
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="番茄钟设置"
-            android:textSize="22sp"
-            android:textStyle="bold"
-            android:gravity="center"
-            android:layout_marginBottom="12dp" />
+            android:orientation="vertical"
+            android:padding="16dp">
 
-        <!-- 运动记录入口（休息时做的动作） -->
+            <!-- 响铃（点这一行试听当前响铃次数） -->
+            <LinearLayout
+                android:id="@+id/row_ring"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="#ffffff"
+                android:clickable="true"
+                android:focusable="true"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:layout_marginBottom="10dp">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="响铃提醒"
+                    android:textSize="16sp" />
+                <Switch
+                    android:id="@+id/switch_ring"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <!-- 工作用时 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="#ffffff"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:layout_marginBottom="10dp">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="工作用时（分钟）"
+                    android:textSize="16sp" />
+                <TextView
+                    android:id="@+id/btn_work_minus"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/nav_btn_bg"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="-"
+                    android:textSize="20sp" />
+                <TextView
+                    android:id="@+id/tv_work"
+                    android:layout_width="48dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="30"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/btn_work_plus"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/nav_btn_bg"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="+"
+                    android:textSize="20sp" />
+            </LinearLayout>
+
+            <!-- 休息用时 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="#ffffff"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:layout_marginBottom="10dp">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="休息用时（分钟）"
+                    android:textSize="16sp" />
+                <TextView
+                    android:id="@+id/btn_break_minus"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/nav_btn_bg"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="-"
+                    android:textSize="20sp" />
+                <TextView
+                    android:id="@+id/tv_break"
+                    android:layout_width="48dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="5"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/btn_break_plus"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/nav_btn_bg"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="+"
+                    android:textSize="20sp" />
+            </LinearLayout>
+
+            <!-- 悬浮窗背景模式 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="#ffffff"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:layout_marginBottom="10dp">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="悬浮窗背景"
+                    android:textSize="16sp" />
+                <Button
+                    android:id="@+id/btn_bgmode"
+                    android:layout_width="96dp"
+                    android:layout_height="40dp"
+                    android:text="普通"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <!-- 边缘光点动画开关 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="#ffffff"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:layout_marginBottom="10dp">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="边缘光点动画"
+                    android:textSize="16sp" />
+                <Switch
+                    android:id="@+id/switch_edge_light"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <!-- 木鱼敲击声 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="#ffffff"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:layout_marginBottom="10dp">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="木鱼敲击声"
+                    android:textSize="16sp" />
+                <Switch
+                    android:id="@+id/switch_knock"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <!-- 今日番茄（计数可手动调整；点这一行进入日历查看历史） -->
+            <LinearLayout
+                android:id="@+id/row_today"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="#ffffff"
+                android:clickable="true"
+                android:focusable="true"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:layout_marginBottom="10dp">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="今日已完成 ›"
+                    android:textSize="16sp" />
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+                <TextView
+                    android:id="@+id/btn_today_minus"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/nav_btn_bg"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="-"
+                    android:textSize="20sp" />
+                <TextView
+                    android:id="@+id/tv_today"
+                    android:layout_width="48dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="0"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/btn_today_plus"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/nav_btn_bg"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="+"
+                    android:textSize="20sp" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btn_save"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:text="保存并启动悬浮窗"
+                android:textSize="17sp"
+                android:layout_marginTop="8dp" />
+
+            <!-- 邮箱自动备份：平时折叠隐藏，点标题展开/收起（首次配一次即可） -->
+            <LinearLayout
+                android:id="@+id/row_backup"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="#ffffff"
+                android:clickable="true"
+                android:focusable="true"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:layout_marginTop="10dp">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="邮箱自动备份"
+                    android:textSize="16sp"
+                    android:textColor="#333" />
+                <TextView
+                    android:id="@+id/tv_backup_arrow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="▸"
+                    android:textSize="16sp"
+                    android:textColor="#888" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/backup_panel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="#ffffff"
+                android:padding="16dp"
+                android:visibility="gone">
+
+                <EditText
+                    android:id="@+id/et_backup_email"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textEmailAddress"
+                    android:maxLines="1"
+                    android:textSize="15sp" />
+
+                <EditText
+                    android:id="@+id/et_backup_auth"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:inputType="textPassword"
+                    android:maxLines="1"
+                    android:textSize="15sp" />
+
+                <Button
+                    android:id="@+id/btn_backup_now"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="8dp"
+                    android:text="保存并立即备份"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- 标签二：运动 -->
+    <LinearLayout
+        android:id="@+id/page_workout"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:visibility="gone">
+
         <Button
             android:id="@+id/btn_record_workout"
             android:layout_width="match_parent"
@@ -26,325 +396,77 @@
             android:text="＋ 记录本组运动"
             android:textSize="17sp"
             android:background="#2E7D32"
-            android:textColor="#ffffff"
-            android:layout_marginBottom="10dp" />
+            android:textColor="#ffffff" />
+    </LinearLayout>
 
-        <!-- 响铃（点这一行试听当前响铃次数） -->
+    <!-- 标签三：便签（左标题列 / 右内容编辑） -->
+    <LinearLayout
+        android:id="@+id/page_notes"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:visibility="gone">
+
         <LinearLayout
-            android:id="@+id/row_ring"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="0dp"
+            android:layout_weight="1"
             android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="#ffffff"
-            android:clickable="true"
-            android:focusable="true"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:layout_marginBottom="10dp">
-            <TextView
+            android:baselineAligned="false">
+
+            <ScrollView
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:text="响铃提醒"
-                android:textSize="16sp" />
-            <Switch
-                android:id="@+id/switch_ring"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
-        </LinearLayout>
+                android:layout_marginEnd="10dp"
+                android:fillViewport="true">
 
-        <!-- 震动提醒与响铃次数设置已取消 -->
+                <LinearLayout
+                    android:id="@+id/note_list"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </ScrollView>
 
-        <!-- 工作用时 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="#ffffff"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:layout_marginBottom="10dp">
-            <TextView
+            <EditText
+                android:id="@+id/et_note"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="工作用时（分钟）"
+                android:layout_height="match_parent"
+                android:layout_weight="1.15"
+                android:background="#ffffff"
+                android:padding="10dp"
+                android:gravity="top|start"
+                android:inputType="textMultiLine|textCapSentences"
+                android:scrollbars="vertical"
                 android:textSize="16sp" />
-            <TextView
-                android:id="@+id/btn_work_minus"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@drawable/nav_btn_bg"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:clickable="true"
-                android:focusable="true"
-                android:text="-"
-                android:textSize="20sp" />
-            <TextView
-                android:id="@+id/tv_work"
-                android:layout_width="48dp"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:text="30"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-            <TextView
-                android:id="@+id/btn_work_plus"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@drawable/nav_btn_bg"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:clickable="true"
-                android:focusable="true"
-                android:text="+"
-                android:textSize="20sp" />
-        </LinearLayout>
-
-        <!-- 休息用时 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="#ffffff"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:layout_marginBottom="10dp">
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="休息用时（分钟）"
-                android:textSize="16sp" />
-            <TextView
-                android:id="@+id/btn_break_minus"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@drawable/nav_btn_bg"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:clickable="true"
-                android:focusable="true"
-                android:text="-"
-                android:textSize="20sp" />
-            <TextView
-                android:id="@+id/tv_break"
-                android:layout_width="48dp"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:text="5"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-            <TextView
-                android:id="@+id/btn_break_plus"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@drawable/nav_btn_bg"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:clickable="true"
-                android:focusable="true"
-                android:text="+"
-                android:textSize="20sp" />
-        </LinearLayout>
-
-        <!-- 悬浮窗背景模式 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="#ffffff"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:layout_marginBottom="10dp">
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="悬浮窗背景"
-                android:textSize="16sp" />
-            <Button
-                android:id="@+id/btn_bgmode"
-                android:layout_width="96dp"
-                android:layout_height="40dp"
-                android:text="普通"
-                android:textSize="15sp" />
-        </LinearLayout>
-
-        <!-- 边缘光点动画开关 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="#ffffff"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:layout_marginBottom="10dp">
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="边缘光点动画"
-                android:textSize="16sp" />
-            <Switch
-                android:id="@+id/switch_edge_light"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
-        </LinearLayout>
-
-        <!-- 木鱼敲击声 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="#ffffff"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:layout_marginBottom="10dp">
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="木鱼敲击声"
-                android:textSize="16sp" />
-            <Switch
-                android:id="@+id/switch_knock"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
-        </LinearLayout>
-
-        <!-- 今日番茄（计数可手动调整；点这一行进入日历查看历史） -->
-        <LinearLayout
-            android:id="@+id/row_today"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="#ffffff"
-            android:clickable="true"
-            android:focusable="true"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:layout_marginBottom="10dp">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="今日已完成 ›"
-                android:textSize="16sp" />
-            <View
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
-            <TextView
-                android:id="@+id/btn_today_minus"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@drawable/nav_btn_bg"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:clickable="true"
-                android:focusable="true"
-                android:text="-"
-                android:textSize="20sp" />
-            <TextView
-                android:id="@+id/tv_today"
-                android:layout_width="48dp"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:text="0"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-            <TextView
-                android:id="@+id/btn_today_plus"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@drawable/nav_btn_bg"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:clickable="true"
-                android:focusable="true"
-                android:text="+"
-                android:textSize="20sp" />
-        </LinearLayout>
-
-        <Button
-            android:id="@+id/btn_save"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="保存并启动悬浮窗"
-            android:textSize="17sp"
-            android:layout_marginTop="8dp" />
-
-        <!-- 邮箱自动备份：平时折叠隐藏，点标题展开/收起（首次配一次即可） -->
-        <LinearLayout
-            android:id="@+id/row_backup"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="#ffffff"
-            android:clickable="true"
-            android:focusable="true"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:layout_marginTop="10dp">
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="邮箱自动备份"
-                android:textSize="16sp"
-                android:textColor="#333" />
-            <TextView
-                android:id="@+id/tv_backup_arrow"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="▸"
-                android:textSize="16sp"
-                android:textColor="#888" />
         </LinearLayout>
 
         <LinearLayout
-            android:id="@+id/backup_panel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="#ffffff"
-            android:padding="16dp"
-            android:visibility="gone">
-
-            <EditText
-                android:id="@+id/et_backup_email"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="textEmailAddress"
-                android:maxLines="1"
-                android:textSize="15sp" />
-
-            <EditText
-                android:id="@+id/et_backup_auth"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:inputType="textPassword"
-                android:maxLines="1"
-                android:textSize="15sp" />
+            android:orientation="horizontal"
+            android:layout_marginTop="10dp">
 
             <Button
-                android:id="@+id/btn_backup_now"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:layout_marginTop="8dp"
-                android:text="保存并立即备份"
-                android:textSize="15sp" />
-        </LinearLayout>
+                android:id="@+id/btn_note_delete"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_weight="1"
+                android:text="删除"
+                android:textSize="17sp"
+                android:layout_marginEnd="6dp"
+                android:visibility="gone" />
 
+            <Button
+                android:id="@+id/btn_note_save"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_weight="1.4"
+                android:text="保存"
+                android:textSize="17sp" />
+        </LinearLayout>
     </LinearLayout>
-</ScrollView>
+
+</LinearLayout>
