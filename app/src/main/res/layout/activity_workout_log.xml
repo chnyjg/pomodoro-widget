@@ -39,12 +39,12 @@
                 android:orientation="vertical" />
         </ScrollView>
 
-        <!-- 右：选中动作的大滚轮区，整块都是滑动输入区 -->
+        <!-- 右：选中动作的大滚轮区，整块都是滑动输入区（与左栏等宽，中缝对齐底部两按钮中线） -->
         <LinearLayout
             android:id="@+id/wheel_area"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1.15"
+            android:layout_weight="1"
             android:orientation="vertical"
             android:background="@drawable/input_bg"
             android:padding="10dp">
