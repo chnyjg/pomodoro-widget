@@ -77,6 +77,21 @@ class WorkoutLogActivity : AppCompatActivity() {
         fromFloat = intent.getBooleanExtra(EXTRA_FROM_FLOAT, false)
 
         val exercises = WorkoutStore.loadExercises(prefs)
+        // 今天已记录的动作排到最前（按当天第一次记录的时间先后），其余动作保持原顺序
+        val recordedToday = ArrayList<String>()
+        for (g in WorkoutStore.groupsOn(prefs, date)) {
+            for (it in g.items) {
+                if (it.value > 0f && !recordedToday.contains(it.name) &&
+                    exercises.any { e -> e.name == it.name }) {
+                    recordedToday.add(it.name)
+                }
+            }
+        }
+        val ordered = ArrayList<WorkoutStore.Exercise>()
+        for (n in recordedToday) exercises.firstOrNull { it.name == n }?.let { ordered.add(it) }
+        for (e in exercises) if (!recordedToday.contains(e.name)) ordered.add(e)
+        // 今天已记录的动作视为已固定排位，之后点选的新动作排到它们后面，不会把已记录项挤走
+        pinnedOrder.addAll(recordedToday)
         tagList = findViewById(R.id.tag_list)
         val btnSave = findViewById<Button>(R.id.btn_save_group)
         val tvEmpty = findViewById<TextView>(R.id.tv_empty)
@@ -153,8 +168,8 @@ class WorkoutLogActivity : AppCompatActivity() {
         wheelMinute.onValueChanged = onTimeChanged
         wheelSecond.onValueChanged = onTimeChanged
 
-        // 动作标签
-        for (e in exercises) {
+        // 动作标签（按 ordered 顺序：今天已记录的在前）
+        for (e in ordered) {
             val tag = TextView(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(12, 10, 12, 10)
@@ -169,7 +184,7 @@ class WorkoutLogActivity : AppCompatActivity() {
             tagList.addView(tag)
         }
 
-        select(exercises.first().name, userPick = false)
+        select(ordered.first().name, userPick = false)
         btnSave.setOnClickListener { save() }
     }
 
