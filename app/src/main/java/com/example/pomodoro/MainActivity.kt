@@ -121,12 +121,9 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, CalendarActivity::class.java))
         }
 
-        // 运动记录入口
+        // 运动记录入口（新增/编辑动作在记录页左侧「＋ 新增动作」里）
         findViewById<Button>(R.id.btn_record_workout).setOnClickListener {
             startActivity(Intent(this, WorkoutLogActivity::class.java))
-        }
-        findViewById<View>(R.id.row_exercises).setOnClickListener {
-            startActivity(Intent(this, ExerciseConfigActivity::class.java))
         }
 
         // 邮箱自动备份：保存邮箱/授权码，点按钮立即执行一次（先补回缺失再发送）
@@ -172,8 +169,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        findViewById<TextView>(R.id.tv_exercise_count).text =
-            "${WorkoutStore.loadExercises(prefs).size} 个动作"
         refreshBackupStatus()
         // 每天首次打开 App：自动从邮箱补回缺失记录，并发送当天最新备份
         if (!autoSyncStarted && EmailBackup.isConfigured(prefs)) {
@@ -242,8 +237,6 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btn_bgmode).text = TimerService.BG_MODE_NAMES[bgMode]
         todayCount = TimerService.todayTomatoes(prefs)
         findViewById<TextView>(R.id.tv_today).text = todayCount.toString()
-        findViewById<TextView>(R.id.tv_exercise_count).text =
-            "${WorkoutStore.loadExercises(prefs).size} 个动作"
     }
 
     /** 当前系统闹钟音量百分比文本 */

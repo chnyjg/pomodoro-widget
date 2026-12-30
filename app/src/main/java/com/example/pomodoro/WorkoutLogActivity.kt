@@ -16,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import kotlin.math.roundToInt
 
@@ -67,6 +68,14 @@ class WorkoutLogActivity : AppCompatActivity() {
     private var activeName = ""
     private var detailMode = false                            // true：右侧显示该动作今日每组明细，false：显示滚轮输入
 
+    // 点左侧「＋ 新增动作」进入动作设置页，返回后刷新标签并补进新动作
+    private val addExerciseLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        if (WorkoutStore.loadExercises(prefs).isEmpty()) return@registerForActivityResult
+        if (tagViews.isEmpty()) recreate() else reloadAfterConfig()
+    }
+
     private fun isTimeUnit(unit: String) = unit == "秒" || unit == "分钟"
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -114,8 +123,7 @@ class WorkoutLogActivity : AppCompatActivity() {
             findViewById<View>(R.id.wheel_area).visibility = TextView.GONE
             btnSave.text = "去添加动作"
             btnSave.setOnClickListener {
-                startActivity(Intent(this, ExerciseConfigActivity::class.java))
-                finish()
+                addExerciseLauncher.launch(Intent(this, ExerciseConfigActivity::class.java))
             }
             return
         }
@@ -168,7 +176,15 @@ class WorkoutLogActivity : AppCompatActivity() {
         wheelMinute.onValueChanged = onTimeChanged
         wheelSecond.onValueChanged = onTimeChanged
 
-        // 动作标签（按 ordered 顺序：今天已记录的在前）
+        buildTags(ordered)
+        select(ordered.first().name, userPick = false)
+        btnSave.setOnClickListener { save() }
+    }
+
+    /** 构建左侧动作标签（今天已记录的在前），末尾加「＋ 新增动作」入口 */
+    private fun buildTags(ordered: List<WorkoutStore.Exercise>) {
+        tagList.removeAllViews()
+        tagViews.clear()
         for (e in ordered) {
             val tag = TextView(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -183,9 +199,63 @@ class WorkoutLogActivity : AppCompatActivity() {
             tagViews[e.name] = tag
             tagList.addView(tag)
         }
+        // 末尾加号：进入动作设置页新增项目
+        val addBtn = TextView(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(12, 12, 12, 12)
+            text = "＋ 新增动作"
+            textSize = 14f
+            setTextColor(0xFF2E7D32.toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = 8 }
+            background = GradientDrawable().apply {
+                setColor(0xFFF1F8E9.toInt())
+                setStroke(2, 0xFFA5D6A7.toInt())
+                cornerRadius = 10f
+            }
+            setOnClickListener {
+                addExerciseLauncher.launch(Intent(this@WorkoutLogActivity, ExerciseConfigActivity::class.java))
+            }
+        }
+        tagList.addView(addBtn)
+    }
 
-        select(ordered.first().name, userPick = false)
-        btnSave.setOnClickListener { save() }
+    /** 从动作设置页返回：把新增动作补进本次数据与标签，保留已填的值 */
+    private fun reloadAfterConfig() {
+        val fresh = WorkoutStore.loadExercises(prefs)
+        if (fresh.isEmpty()) return
+        val lastItems = WorkoutStore.lastItems(prefs)
+        for (e in fresh) {
+            if (!values.containsKey(e.name)) {
+                val prev = lastItems[e.name]
+                values[e.name] = if (prev != null && prev.unit == e.unit) prev.value else 0f
+            }
+            units[e.name] = e.unit
+            weights[e.name] = e.weight
+        }
+        baseTotals.clear()
+        baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
+        val recordedToday = ArrayList<String>()
+        for (g in WorkoutStore.groupsOn(prefs, date)) {
+            for (it in g.items) {
+                if (it.value > 0f && !recordedToday.contains(it.name) &&
+                    fresh.any { e -> e.name == it.name }) {
+                    recordedToday.add(it.name)
+                }
+            }
+        }
+        val ordered = ArrayList<WorkoutStore.Exercise>()
+        for (n in recordedToday) fresh.firstOrNull { it.name == n }?.let { ordered.add(it) }
+        for (e in fresh) if (!recordedToday.contains(e.name)) ordered.add(e)
+        buildTags(ordered)
+        if (activeName.isEmpty() || !fresh.any { it.name == activeName }) {
+            select(ordered.first().name, userPick = false)
+        } else {
+            refreshAllTags()
+            refreshWheelHeader()
+        }
     }
 
     /** 点击动作标签：点别的动作切到该动作的滚轮输入；再点一次当前动作，在「输入 / 今日每组明细」之间切换 */
