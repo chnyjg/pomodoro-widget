@@ -922,7 +922,19 @@ class MainActivity : AppCompatActivity() {
         editable.getSpans(0, editable.length, ImageSpan::class.java).forEach { editable.removeSpan(it) }
         editable.getSpans(0, editable.length, ForegroundColorSpan::class.java).forEach { editable.removeSpan(it) }
         editable.getSpans(0, editable.length, StrikethroughSpan::class.java).forEach { editable.removeSpan(it) }
+        editable.getSpans(0, editable.length, ParaGapSpan::class.java).forEach { editable.removeSpan(it) }
         val s = editable.toString()
+        // 段间距：段与段之间的距离取段内行距的 1.5 倍（即在段尾换行行下方多补半个行距）
+        val fm = etNote.paint.fontMetrics
+        val pitch = (fm.descent - fm.ascent) * etNote.lineSpacingMultiplier + etNote.lineSpacingExtra
+        val paraGap = (pitch * 0.5f).toInt()
+        if (paraGap > 0) {
+            for (i in s.indices) {
+                if (s[i] == '\n') {
+                    editable.setSpan(ParaGapSpan(paraGap), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
+        }
         var from = 0
         while (from < s.length) {
             val at = s.indexOf('@', from)
