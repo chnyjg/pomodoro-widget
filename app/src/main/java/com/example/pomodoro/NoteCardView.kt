@@ -138,12 +138,14 @@ class NoteCardView(context: Context) : FrameLayout(context) {
     override fun dispatchDraw(canvas: Canvas) {
         val w = effectiveWidth()
         if (w < width.toFloat()) {
+            // 文字按卡片圆角裁剪
             canvas.save()
             buildRoundRect(w)
             canvas.clipPath(path)
             super.dispatchDraw(canvas)
-            drawRoll(canvas, w)
             canvas.restore()
+            // 纸卷整高直角覆盖在右边缘：卷起后高度与纸同高，右上/右下不再有圆角
+            drawRoll(canvas, w)
         } else {
             super.dispatchDraw(canvas)
         }
@@ -194,11 +196,11 @@ class NoteCardView(context: Context) : FrameLayout(context) {
             i++
         }
 
-        // 阴影藏在卷筒下部：底部由透明渐暗，左侧不再投出强阴影
-        val bottomShadow = (10f * density).coerceAtMost(h * 0.35f)
+        // 阴影藏在卷筒下部：仅底部一小段很淡的渐暗，不要明显发黑
+        val bottomShadow = (8f * density).coerceAtMost(h * 0.25f)
         rollShadowPaint.shader = LinearGradient(
             0f, h - bottomShadow, 0f, h,
-            0x00000000, 0x3A000000, Shader.TileMode.CLAMP
+            0x00000000, 0x1E000000, Shader.TileMode.CLAMP
         )
         canvas.drawRect(left, h - bottomShadow, w, h, rollShadowPaint)
 
