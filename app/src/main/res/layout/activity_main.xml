@@ -453,15 +453,13 @@
         android:padding="12dp"
         android:visibility="gone">
 
-        <!-- 标签列与输入框同一个白底圆角整体，中间一条淡细线分界 -->
+        <!-- 左竖排标签 / 右内容编辑区；选中标签无缝贴住输入框，其余标签独立 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
             android:orientation="horizontal"
-            android:baselineAligned="false"
-            android:background="@drawable/input_bg"
-            android:padding="10dp">
+            android:baselineAligned="false">
 
             <ScrollView
                 android:layout_width="0dp"
@@ -476,19 +474,13 @@
                     android:orientation="vertical" />
             </ScrollView>
 
-            <View
-                android:layout_width="1dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="8dp"
-                android:layout_marginEnd="8dp"
-                android:background="#E8E8EC" />
-
             <EditText
                 android:id="@+id/et_note"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1.85"
-                android:background="@null"
+                android:background="@drawable/input_bg"
+                android:padding="10dp"
                 android:gravity="top|start"
                 android:inputType="textMultiLine|textCapSentences"
                 android:scrollbars="vertical"

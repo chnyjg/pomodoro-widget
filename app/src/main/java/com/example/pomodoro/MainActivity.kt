@@ -444,14 +444,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun noteItemBg(color: Int, selected: Boolean) = GradientDrawable().apply {
         setColor(color)
-        setStroke(if (selected) 3 else 2, if (selected) 0xFF4CAF50.toInt() else 0xFFE0E0E0.toInt())
-        cornerRadius = 8f
+        if (selected) {
+            // 选中标签右侧两角为直角、无描边，紧贴输入框连成一体
+            val r = 8f * resources.displayMetrics.density
+            cornerRadii = floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
+        } else {
+            cornerRadius = 8f
+            setStroke(2, 0xFFE0E0E0.toInt())
+        }
     }
 
     private fun renderNotes() {
         noteList.removeAllViews()
         val itemH = dp(48)
         val gap = dp(8)
+        val sideGap = dp(10)
         for ((idx, n) in notes.withIndex()) {
             val sel = n.id == editingNoteId
             val tv = TextView(this).apply {
@@ -469,7 +476,10 @@ class MainActivity : AppCompatActivity() {
             }
             noteList.addView(tv, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, itemH
-            ).apply { bottomMargin = gap })
+            ).apply {
+                bottomMargin = gap
+                marginEnd = if (sel) 0 else sideGap
+            })
         }
         val add = TextView(this).apply {
             text = "＋"
@@ -487,7 +497,10 @@ class MainActivity : AppCompatActivity() {
         }
         noteList.addView(add, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(44)
-        ).apply { bottomMargin = gap })
+        ).apply {
+            bottomMargin = gap
+            marginEnd = sideGap
+        })
     }
 
     private fun selectNote(n: NoteItem) {
