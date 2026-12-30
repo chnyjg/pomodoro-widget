@@ -18,9 +18,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.VibrationEffect
-import android.os.VibrationAttributes
-import android.os.Vibrator
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
@@ -70,19 +67,17 @@ class TimerService : Service() {
     private var workSec = WORK_SECONDS   // 工作时长（秒）
     private var breakSec = BREAK_SECONDS // 休息时长（秒）
     private var prefRing = true          // 时间到是否响铃
-    private var prefVibrate = true       // 时间到是否震动
-    private var ringTimes = 2            // 时间到响铃次数（1~5，每声响铃+短震，响完自动停）
+    private var ringTimes = 1            // 响铃次数固定 1 次（响铃次数设置项已取消）
     private var showEdgeLight = true     // 是否显示边缘跑马灯光点
 
     // ---- 响铃状态 ----
     private var canBypassDnd = false          // 是否已获「修改勿扰设置」授权（静音/DND 下仍提醒的前提）
     private var mediaPlayer: MediaPlayer? = null  // 当前铃声播放器（播完一声由 completion 回调驱动下一声）
-    private var alerting = false              // 是否正处于“时间到”提醒中（响铃/震动）
+    private var alerting = false              // 是否正处于“时间到”提醒中
     private var ringsPlayed = 0               // 本次提醒已播完几声（一声 = 系统铃音里完整的一记“叮”）
     private val RING_GAP_MS = 800L            // 两声之间的间隔（毫秒）
-    private val VIBRATE_MS = 300L             // 每遍震动时长（毫秒）
-    private val ALERT_TIMEOUT_MS = 180_000L   // 兜底超时：异常卡住时强制止铃（正常几声很快结束）
-    private val alertTimeout = Runnable { stopAlerting() }  // 超时后自动止铃/止震
+    private val ALERT_TIMEOUT_MS = 180_000L   // 兜底超时：异常卡住时强制止铃（正常一声很快结束）
+    private val alertTimeout = Runnable { stopAlerting() }  // 超时后自动止铃
     private val ringRunnable = Runnable { ringOnce() }      // 播放下一遍铃声的任务（可被 removeCallbacks 取消）
 
     // ---- 木鱼动画 ----
@@ -307,10 +302,10 @@ class TimerService : Service() {
 
     private var isCompensating = false   // 补偿历史流逝时间中：临时静默 alert()，避免连响
 
-    // 时间到：按设置决定响铃 / 震动；播完 ringTimes 声（每声一记完整“叮”）后自动停
+    // 时间到：按设置决定是否响铃；播完一记完整“叮”后自动停（震动功能已移除）
     private fun alert() {
-        if (isCompensating) return   // 补偿历史流逝时间时不响铃/震动，避免一次性连响多次
-        if (!prefRing && !prefVibrate) return
+        if (isCompensating) return   // 补偿历史流逝时间时不响铃，避免一次性连响多次
+        if (!prefRing) return
         alerting = true
         ringsPlayed = 0
         handler.removeCallbacks(ringRunnable)   // 清掉上次可能残留的响铃链
@@ -319,18 +314,9 @@ class TimerService : Service() {
         ringOnce()   // 立即播放第一遍
     }
 
-    /** 播放一记完整的“叮”（不循环），开头配一次短震；播完由 completion 回调决定是否继续下一声 */
+    /** 播放一记完整的“叮”（不循环）；播完由 completion 回调决定是否结束 */
     private fun ringOnce() {
         if (!alerting) return
-        if (prefVibrate) vibrateAlarm(longArrayOf(0, VIBRATE_MS))   // 每遍开头配一次短震
-
-        if (!prefRing) {
-            // 只震动不响铃：震一下算一遍；等这遍震完 + 间隔后再进入下一遍
-            // （不能震完立即结束/取消，否则最后一遍会被 cancel() 掐断，完全感觉不到）
-            onOneVibrateFinished()
-            return
-        }
-
         try {
             releasePlayer()   // 先释放上一遍，避免叠加
             var uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
@@ -390,53 +376,13 @@ class TimerService : Service() {
         }
     }
 
-    /** 只震动模式的一遍结束后：等到震动走完再加间隔，进入下一遍或自然结束 */
-    private fun onOneVibrateFinished() {
-        if (!alerting) return
-        ringsPlayed++
-        if (ringsPlayed < ringTimes) {
-            handler.postDelayed(ringRunnable, VIBRATE_MS + RING_GAP_MS)
-        } else {
-            endAlerting()
-        }
-    }
-
     /** 释放当前铃声播放器并清空引用 */
     private fun releasePlayer() {
         try { mediaPlayer?.release() } catch (_: Exception) { }
         mediaPlayer = null
     }
 
-    /** 震动：默认走普通震动（任何模式都能震）；仅勿扰模式且已获授权时才用闹钟声轨尝试穿透 */
-    private fun vibrateAlarm(pattern: LongArray) {
-        try {
-            val v = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val effect = VibrationEffect.createWaveform(pattern, -1)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && inDndWithAccess()) {
-                    v.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
-                } else {
-                    v.vibrate(effect)
-                }
-            } else {
-                @Suppress("DEPRECATION")
-                v.vibrate(pattern, -1)
-            }
-        } catch (_: Exception) { }
-    }
-
-    /** 是否处于勿扰模式且已获「修改勿扰设置」授权 */
-    private fun inDndWithAccess(): Boolean {
-        return try {
-            val nm = getSystemService(NotificationManager::class.java)
-            nm.isNotificationPolicyAccessGranted &&
-                nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    // 自然结束提醒（遍数已播完）：只清状态，不调用 vibrator.cancel()，让最后一遍 300ms 震动完整走完
+    // 自然结束提醒（遍数已播完）：只清状态
     private fun endAlerting() {
         if (!alerting) return
         handler.removeCallbacks(alertTimeout)
@@ -445,13 +391,12 @@ class TimerService : Service() {
         alerting = false
     }
 
-    // 停止“时间到”提醒：只止住响铃与震动，不改变计时/暂停状态（用户手动点停时用，会立即掐断震动）
+    // 停止“时间到”提醒：只止住响铃，不改变计时/暂停状态（用户手动点停时用）
     private fun stopAlerting() {
         if (!alerting) return
         handler.removeCallbacks(alertTimeout)      // 取消待触发的自动超时
         handler.removeCallbacks(ringRunnable)      // 取消队列中尚未播放的下一遍
         releasePlayer()                            // 停掉并释放仍在播放的铃声
-        try { (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).cancel() } catch (_: Exception) { }
         alerting = false
     }
 
@@ -788,8 +733,7 @@ class TimerService : Service() {
         workSec = wm * 60
         breakSec = (bm * 60).coerceAtLeast(60)   // 兜底：至少 1 分钟，防止 breakMin=0 致休息瞬间结束+连续 alert
         prefRing = prefs.getBoolean("prefRing", true)
-        prefVibrate = prefs.getBoolean("prefVibrate", true)
-        ringTimes = prefs.getInt("ringTimes", 2).coerceIn(1, 5)   // 响铃次数 1~5，防脏值越界
+        ringTimes = 1   // 响铃次数固定 1 次（设置页已取消该项；旧 prefs 里的值不再采用）
         showEdgeLight = prefs.getBoolean("showEdgeLight", true)   // 读取边缘光点开关，否则永远停在默认 true（即使设置页关掉了）
         knockEnabled = prefs.getBoolean("prefKnock", true)         // 木鱼敲击声开关
         bgMode = if (prefs.contains("bgMode")) prefs.getInt("bgMode", BG_MODE_NORMAL)

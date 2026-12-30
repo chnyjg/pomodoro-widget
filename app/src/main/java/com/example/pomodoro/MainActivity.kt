@@ -27,14 +27,13 @@ class MainActivity : AppCompatActivity() {
     private val REQ_OVERLAY = 100
     private val REQ_NOTIF = 101
     private lateinit var prefs: SharedPreferences
-    private lateinit var preview: AlarmPreview   // 设置页试听（响铃/震动）
-    private var previewKind = ""                 // 当前试听类型："ring" / "vibrate" / ""
+    private lateinit var preview: AlarmPreview   // 设置页试听（响铃）
+    private var previewingRing = false           // 是否正在试听响铃
     private var autoSyncStarted = false          // 本次打开页面是否已触发过自动邮箱备份
     private var syncRunning = false              // 邮箱备份后台任务是否进行中
 
     private var workMin = 30
     private var breakMin = 5
-    private var ringTimes = 2
     private var bgMode = TimerService.BG_MODE_NORMAL
     private var todayCount = 0
 
@@ -45,26 +44,21 @@ class MainActivity : AppCompatActivity() {
         prefs = getSharedPreferences(TimerService.PREF, MODE_PRIVATE)
         workMin = prefs.getInt("workMin", 30)
         breakMin = prefs.getInt("breakMin", 5)
-        ringTimes = prefs.getInt("ringTimes", 2).coerceIn(1, 5)
 
         val switchRing = findViewById<Switch>(R.id.switch_ring)
-        val switchVib = findViewById<Switch>(R.id.switch_vibrate)
         val switchEdge = findViewById<Switch>(R.id.switch_edge_light)
         switchRing.isChecked = prefs.getBoolean("prefRing", true)
-        switchVib.isChecked = prefs.getBoolean("prefVibrate", true)
         switchEdge.isChecked = prefs.getBoolean("showEdgeLight", true)
         val switchKnock = findViewById<Switch>(R.id.switch_knock)
         switchKnock.isChecked = prefs.getBoolean("prefKnock", true)
         // 即时生效：开关一拨就写入并通知正在运行的番茄钟，不用等点「保存并启动」
         switchRing.setOnCheckedChangeListener { _, on -> syncSetting("prefRing", on) }
-        switchVib.setOnCheckedChangeListener { _, on -> syncSetting("prefVibrate", on) }
         switchEdge.setOnCheckedChangeListener { _, on -> syncSetting("showEdgeLight", on) }
         switchKnock.setOnCheckedChangeListener { _, on -> syncSetting("prefKnock", on) }
 
-        // 点「响铃提醒」「震动提醒」行（开关以外区域）：按当前响铃次数试听一遍，再点一次停止
+        // 点「响铃提醒」行（开关以外区域）：试听一声，再点一次停止
         preview = AlarmPreview(this)
-        findViewById<View>(R.id.row_ring).setOnClickListener { togglePreview("ring") }
-        findViewById<View>(R.id.row_vibrate).setOnClickListener { togglePreview("vibrate") }
+        findViewById<View>(R.id.row_ring).setOnClickListener { togglePreview() }
 
         val tvWork = findViewById<TextView>(R.id.tv_work)
         val tvBreak = findViewById<TextView>(R.id.tv_break)
@@ -85,15 +79,7 @@ class MainActivity : AppCompatActivity() {
             if (breakMin < 60) { breakMin++; tvBreak.text = breakMin.toString(); syncSetting("breakMin", breakMin) }
         }
 
-        // 响铃次数：1~5 次
-        val tvRingTimes = findViewById<TextView>(R.id.tv_ring_times)
-        tvRingTimes.text = ringTimes.toString()
-        findViewById<Button>(R.id.btn_ring_minus).setOnClickListener {
-            if (ringTimes > 1) { ringTimes--; tvRingTimes.text = ringTimes.toString(); syncSetting("ringTimes", ringTimes) }
-        }
-        findViewById<Button>(R.id.btn_ring_plus).setOnClickListener {
-            if (ringTimes < 5) { ringTimes++; tvRingTimes.text = ringTimes.toString(); syncSetting("ringTimes", ringTimes) }
-        }
+        // 响铃次数设置已取消（固定响 1 次）
 
         // 铃声音量不在设置页单独放：铃声走系统「闹钟音量」，用系统设置里的闹钟音量即可
 
@@ -147,6 +133,14 @@ class MainActivity : AppCompatActivity() {
         val etEmail = findViewById<EditText>(R.id.et_backup_email)
         val etAuth = findViewById<EditText>(R.id.et_backup_auth)
         val tvAuthHint = findViewById<TextView>(R.id.tv_backup_auth_hint)
+        // 邮箱设置平时折叠隐藏，点标题行展开/收起（首次配置一次后平时不用看）
+        val backupPanel = findViewById<View>(R.id.backup_panel)
+        val tvBackupArrow = findViewById<TextView>(R.id.tv_backup_arrow)
+        findViewById<View>(R.id.row_backup).setOnClickListener {
+            val show = backupPanel.visibility != View.VISIBLE
+            backupPanel.visibility = if (show) View.VISIBLE else View.GONE
+            tvBackupArrow.text = if (show) "▾" else "▸"
+        }
         etEmail.setText(prefs.getString("backupEmail", "yjgdaily@qq.com"))
         etAuth.setText(prefs.getString("backupAuth", ""))
         // 实时显示识别到的授权码位数，方便确认有没有粘多/粘漏（不显示明文）
@@ -236,12 +230,9 @@ class MainActivity : AppCompatActivity() {
     private fun reloadSettingsFromPrefs() {
         workMin = prefs.getInt("workMin", 30)
         breakMin = prefs.getInt("breakMin", 5)
-        ringTimes = prefs.getInt("ringTimes", 2).coerceIn(1, 5)
         findViewById<TextView>(R.id.tv_work).text = workMin.toString()
         findViewById<TextView>(R.id.tv_break).text = breakMin.toString()
-        findViewById<TextView>(R.id.tv_ring_times).text = ringTimes.toString()
         findViewById<Switch>(R.id.switch_ring).isChecked = prefs.getBoolean("prefRing", true)
-        findViewById<Switch>(R.id.switch_vibrate).isChecked = prefs.getBoolean("prefVibrate", true)
         findViewById<Switch>(R.id.switch_edge_light).isChecked = prefs.getBoolean("showEdgeLight", true)
         findViewById<Switch>(R.id.switch_knock).isChecked = prefs.getBoolean("prefKnock", true)
         bgMode = (if (prefs.contains("bgMode")) prefs.getInt("bgMode", TimerService.BG_MODE_NORMAL)
@@ -264,7 +255,7 @@ class MainActivity : AppCompatActivity() {
 
     /** 试听响铃时拦截音量键，改为调系统「闹钟音量」，按音量键就能直接听到铃声变大变小 */
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (::preview.isInitialized && preview.isRunning && previewKind == "ring" &&
+        if (::preview.isInitialized && preview.isRunning && previewingRing &&
             (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
         ) {
             val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -280,26 +271,21 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
         // 离开设置页立即停掉试听，避免铃声响个不停
         if (::preview.isInitialized) preview.stop()
-        previewKind = ""
+        previewingRing = false
         saveEmailFields()   // 邮箱/授权码输入即存，下次打开不用重填
     }
 
-    /** 试听：正在试听同类时再点停止；否则按当前 ringTimes 试响/试震一遍 */
-    private fun togglePreview(kind: String) {
-        if (preview.isRunning && previewKind == kind) {
+    /** 试听响铃：正在响时再点停止；否则响一声（与到点提醒同样的声音与音量通道） */
+    private fun togglePreview() {
+        if (preview.isRunning && previewingRing) {
             preview.stop()
-            previewKind = ""
+            previewingRing = false
             Toast.makeText(this, "已停止试听", Toast.LENGTH_SHORT).show()
             return
         }
-        previewKind = kind
-        if (kind == "ring") {
-            preview.startRing(ringTimes)
-            Toast.makeText(this, "试听：响铃 $ringTimes 次（按音量键调铃声大小，再点一次停止）", Toast.LENGTH_SHORT).show()
-        } else {
-            preview.startVibrate(ringTimes)
-            Toast.makeText(this, "试听：震动 $ringTimes 次（再点一次停止）", Toast.LENGTH_SHORT).show()
-        }
+        previewingRing = true
+        preview.startRing()
+        Toast.makeText(this, "试听：响铃 1 次（按音量键调铃声大小，再点一次停止）", Toast.LENGTH_SHORT).show()
     }
 
     private fun hasOverlay() = Settings.canDrawOverlays(this)
@@ -334,8 +320,6 @@ class MainActivity : AppCompatActivity() {
             putInt("workMin", workMin)
             putInt("breakMin", breakMin)
             putBoolean("prefRing", findViewById<Switch>(R.id.switch_ring).isChecked)
-            putBoolean("prefVibrate", findViewById<Switch>(R.id.switch_vibrate).isChecked)
-            putInt("ringTimes", ringTimes)
             putBoolean("showEdgeLight", findViewById<Switch>(R.id.switch_edge_light).isChecked)
             putBoolean("prefKnock", findViewById<Switch>(R.id.switch_knock).isChecked)
             putInt("bgMode", bgMode)
@@ -345,11 +329,10 @@ class MainActivity : AppCompatActivity() {
             putInt(TimerService.PREF_TOMATO_DAY + TimerService.todayStr(), todayCount)   // 同步日历当天的数量
         }.apply()
 
-        // 静音/勿扰(DND)穿透引导：若开启了响铃/震动但应用尚未获「修改勿扰设置」授权，
+        // 静音/勿扰(DND)穿透引导：若开启了响铃但应用尚未获「修改勿扰设置」授权，
         // 仅首次提示并打开授权页，授权后 alert() 才能在静音/DND 下照常提醒（不阻塞保存）
         val ringOn = findViewById<Switch>(R.id.switch_ring).isChecked
-        val vibOn = findViewById<Switch>(R.id.switch_vibrate).isChecked
-        if ((ringOn || vibOn) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+        if (ringOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
             && !getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
             && !prefs.getBoolean("dndGuideShown", false)
         ) {

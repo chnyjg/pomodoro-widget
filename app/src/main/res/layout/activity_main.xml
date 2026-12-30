@@ -98,77 +98,7 @@
                 android:layout_height="wrap_content" />
         </LinearLayout>
 
-        <!-- 震动（点这一行试听当前震动次数） -->
-        <LinearLayout
-            android:id="@+id/row_vibrate"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="#ffffff"
-            android:clickable="true"
-            android:focusable="true"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:layout_marginBottom="10dp">
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="震动提醒"
-                android:textSize="16sp" />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="点此试听"
-                android:textSize="12sp"
-                android:textColor="#2E7D32"
-                android:layout_marginEnd="10dp" />
-            <Switch
-                android:id="@+id/switch_vibrate"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
-        </LinearLayout>
-
-        <!-- 响铃次数 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="#ffffff"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:layout_marginBottom="10dp">
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="响铃次数"
-                android:textSize="16sp" />
-            <Button
-                android:id="@+id/btn_ring_minus"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:text="-"
-                android:textSize="20sp" />
-            <TextView
-                android:id="@+id/tv_ring_times"
-                android:layout_width="48dp"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:text="2"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-            <Button
-                android:id="@+id/btn_ring_plus"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:text="+"
-                android:textSize="20sp" />
-        </LinearLayout>
-
-        <!-- 铃声音量不在 App 里单独设置：铃声走系统闹钟声轨，用系统「设置→声音与触感→闹钟音量」调即可 -->
+        <!-- 震动提醒与响铃次数设置已取消 -->
 
         <!-- 工作用时 -->
         <LinearLayout
@@ -372,28 +302,48 @@
             android:textSize="17sp"
             android:layout_marginTop="8dp" />
 
-        <!-- 邮箱自动备份：每天首次打开自动发最新备份到邮箱；同时从邮箱补回手机缺失的记录 -->
+        <!-- 邮箱自动备份：平时折叠隐藏，点标题展开/收起（首次配一次即可） -->
         <LinearLayout
+            android:id="@+id/row_backup"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="#ffffff"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:layout_marginTop="10dp">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="邮箱自动备份（点击展开/收起）"
+                android:textSize="16sp"
+                android:textColor="#333" />
+            <TextView
+                android:id="@+id/tv_backup_arrow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="▸"
+                android:textSize="16sp"
+                android:textColor="#888" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/backup_panel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:background="#ffffff"
             android:padding="16dp"
-            android:layout_marginTop="10dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="邮箱自动备份"
-                android:textSize="16sp"
-                android:textColor="#333"
-                android:textStyle="bold" />
+            android:visibility="gone">
 
             <EditText
                 android:id="@+id/et_backup_email"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
                 android:hint="邮箱地址（发给自己）"
                 android:inputType="textEmailAddress"
                 android:maxLines="1"
