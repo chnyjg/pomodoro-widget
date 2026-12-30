@@ -129,7 +129,6 @@ class MainActivity : AppCompatActivity() {
         // 邮箱自动备份：保存邮箱/授权码，点按钮立即执行一次（先补回缺失再发送）
         val etEmail = findViewById<EditText>(R.id.et_backup_email)
         val etAuth = findViewById<EditText>(R.id.et_backup_auth)
-        val tvAuthHint = findViewById<TextView>(R.id.tv_backup_auth_hint)
         // 邮箱设置平时折叠隐藏，点标题行展开/收起（首次配置一次后平时不用看）
         val backupPanel = findViewById<View>(R.id.backup_panel)
         val tvBackupArrow = findViewById<TextView>(R.id.tv_backup_arrow)
@@ -140,21 +139,6 @@ class MainActivity : AppCompatActivity() {
         }
         etEmail.setText(prefs.getString("backupEmail", "yjgdaily@qq.com"))
         etAuth.setText(prefs.getString("backupAuth", ""))
-        // 实时显示识别到的授权码位数，方便确认有没有粘多/粘漏（不显示明文）
-        val updateAuthHint = {
-            val n = EmailBackup.cleanAuth(etAuth.text.toString()).length
-            tvAuthHint.text = when {
-                n == 0 -> "授权码：只保留字母数字，QQ 邮箱应为 16 位"
-                n == 16 -> "已识别授权码 16 位 ✓"
-                else -> "已识别授权码 $n 位（QQ 邮箱应为 16 位，当前可能多粘/少粘了内容）"
-            }
-        }
-        etAuth.addTextChangedListener(object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: android.text.Editable?) = updateAuthHint()
-        })
-        updateAuthHint()
         findViewById<Button>(R.id.btn_backup_now).setOnClickListener {
             saveEmailFields()
             if (!EmailBackup.isConfigured(prefs)) {
@@ -169,7 +153,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        refreshBackupStatus()
         // 每天首次打开 App：自动从邮箱补回缺失记录，并发送当天最新备份
         if (!autoSyncStarted && EmailBackup.isConfigured(prefs)) {
             autoSyncStarted = true
@@ -189,16 +172,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun refreshBackupStatus() {
-        val tv = findViewById<TextView>(R.id.tv_backup_status)
-        val d = prefs.getString("backupLastDate", "") ?: ""
-        val t = prefs.getString("backupLastTime", "") ?: ""
-        tv.text = if (d.isNotEmpty())
-            "上次备份：$d $t\n每天首次打开 App 自动发送最新备份到邮箱，并从邮箱补回手机里缺失的记录"
-        else
-            "每天首次打开 App 自动发送最新备份到邮箱，并从邮箱补回手机里缺失的记录"
-    }
-
     /** 后台执行邮箱同步：先拉取邮箱最新备份补回本地缺失，再发送当天备份（每天一封） */
     private fun runEmailSync(force: Boolean) {
         if (syncRunning) {
@@ -207,15 +180,12 @@ class MainActivity : AppCompatActivity() {
         }
         if (!EmailBackup.isConfigured(prefs)) return
         syncRunning = true
-        val tv = findViewById<TextView>(R.id.tv_backup_status)
-        tv.text = "正在同步邮箱备份…"
         Thread {
             val res = EmailBackup.sync(prefs, force)
             runOnUiThread {
                 syncRunning = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (res.merged) reloadSettingsFromPrefs()   // 补回了数据：刷新界面并把内存值对齐，避免保存时用旧值覆盖
-                refreshBackupStatus()
                 Toast.makeText(this, res.message, Toast.LENGTH_LONG).show()
             }
         }.start()
@@ -287,9 +257,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshButton() {
         val ok = hasOverlay() && hasNotif()
-        val tvPerm = findViewById<TextView>(R.id.tv_perm)
         val btnSave = findViewById<Button>(R.id.btn_save)
-        tvPerm.visibility = if (ok) View.GONE else View.VISIBLE
         btnSave.text = if (ok) "保存并启动悬浮窗" else "① 授予必要权限"
         btnSave.setOnClickListener {
             if (ok) saveAndLaunch() else requestPerms()

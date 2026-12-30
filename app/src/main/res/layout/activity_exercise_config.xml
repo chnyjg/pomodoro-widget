@@ -18,15 +18,6 @@
             android:gravity="center"
             android:layout_marginBottom="6dp" />
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="设置你固定在休息时做的动作和计量单位（负重动作可填哑铃重量，如 10kg）"
-            android:textSize="13sp"
-            android:textColor="#666"
-            android:gravity="center"
-            android:layout_marginBottom="14dp" />
-
         <!-- 已有动作列表 -->
         <LinearLayout
             android:id="@+id/list_exercises"
@@ -63,7 +54,6 @@
                     android:layout_width="0dp"
                     android:layout_height="44dp"
                     android:layout_weight="1"
-                    android:hint="动作名称，如 平板支撑"
                     android:inputType="text"
                     android:maxLength="20"
                     android:textSize="15sp" />
@@ -87,7 +77,6 @@
                     android:layout_width="0dp"
                     android:layout_height="44dp"
                     android:layout_weight="1"
-                    android:hint="负重重量 kg（自重/无负重留空）"
                     android:inputType="number"
                     android:maxLength="3"
                     android:textSize="15sp" />
@@ -106,14 +95,6 @@
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:text="完成" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="提示：删除或改动动作不影响已经记录的历史数据。"
-            android:textSize="12sp"
-            android:textColor="#888"
-            android:layout_marginTop="12dp" />
 
     </LinearLayout>
 </ScrollView>

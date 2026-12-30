@@ -58,15 +58,7 @@ class ExerciseConfigActivity : AppCompatActivity() {
     private fun render() {
         exercises = WorkoutStore.loadExercises(prefs)
         listContainer.removeAllViews()
-        if (exercises.isEmpty()) {
-            listContainer.addView(TextView(this).apply {
-                text = "暂无动作，请在下方添加"
-                textSize = 14f
-                gravity = Gravity.CENTER
-                setPadding(0, 24, 0, 24)
-            })
-            return
-        }
+        if (exercises.isEmpty()) return
         for (e in exercises) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL

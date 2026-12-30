@@ -18,16 +18,6 @@
             android:gravity="center"
             android:layout_marginBottom="12dp" />
 
-        <TextView
-            android:id="@+id/tv_perm"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="请先授予悬浮窗与通知权限"
-            android:textColor="#d32f2f"
-            android:textSize="14sp"
-            android:visibility="gone"
-            android:layout_marginBottom="8dp" />
-
         <!-- 运动记录入口（休息时做的动作） -->
         <Button
             android:id="@+id/btn_record_workout"
@@ -58,13 +48,6 @@
                 android:layout_weight="1"
                 android:text="响铃提醒"
                 android:textSize="16sp" />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="点此试听"
-                android:textSize="12sp"
-                android:textColor="#2E7D32"
-                android:layout_marginEnd="10dp" />
             <Switch
                 android:id="@+id/switch_ring"
                 android:layout_width="wrap_content"
@@ -312,7 +295,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="邮箱自动备份（点击展开/收起）"
+                android:text="邮箱自动备份"
                 android:textSize="16sp"
                 android:textColor="#333" />
             <TextView
@@ -337,7 +320,6 @@
                 android:id="@+id/et_backup_email"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="邮箱地址（发给自己）"
                 android:inputType="textEmailAddress"
                 android:maxLines="1"
                 android:textSize="15sp" />
@@ -347,18 +329,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:hint="邮箱授权码（QQ 邮箱：设置→账户→开启 SMTP/IMAP 服务后生成）"
                 android:inputType="textPassword"
                 android:maxLines="1"
                 android:textSize="15sp" />
-
-            <TextView
-                android:id="@+id/tv_backup_auth_hint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:textSize="12sp"
-                android:textColor="#888" />
 
             <Button
                 android:id="@+id/btn_backup_now"
@@ -367,24 +340,7 @@
                 android:layout_marginTop="8dp"
                 android:text="保存并立即备份"
                 android:textSize="15sp" />
-
-            <TextView
-                android:id="@+id/tv_backup_status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="每天首次打开 App 自动发送最新备份到邮箱，并从邮箱补回手机里缺失的记录"
-                android:textSize="12sp"
-                android:textColor="#666" />
         </LinearLayout>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="提示：打开本 App 即进入设置页；悬浮窗始终常驻桌面。轻点悬浮窗上的时间数字可暂停/继续，按住可拖动。左侧阶段图标🍅/🍔 显示当前是工作还是休息，轻点它可循环切换背景（普通/透明/玻璃），也可在上方「悬浮窗背景」里设置。工作中数字为白色，休息中为绿色。"
-            android:textSize="13sp"
-            android:textColor="#666"
-            android:layout_marginTop="12dp" />
 
     </LinearLayout>
 </ScrollView>
