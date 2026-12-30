@@ -3,7 +3,6 @@ package com.example.pomodoro
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Color
-import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.text.Editable
 import android.text.InputType
@@ -184,15 +183,11 @@ class NotesController(
         }
     }
 
-    private fun cardBackground(color: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(8).toFloat()
-    }
-
     private fun buildCard(item: NoteItem): FrameLayout {
         val color = palette[item.color.mod(palette.size)]
-        val card = FrameLayout(act).apply {
-            background = cardBackground(color)
+        val card = NoteCardView(act).apply {
+            bgColor = color
+            cornerRadius = dp(8).toFloat()
             elevation = dp(3).toFloat()
             clipToPadding = false
             clipChildren = false
@@ -250,7 +245,9 @@ class NotesController(
         // 删除键待点时，卡片位置/高度若因布局变化而改变，按钮跟着重新定位
         card.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             if (pendingDelete && pendingCardId == item.id) {
-                if (card.clipBounds != null) applyDeleteClip(card, deleteCutMax().toFloat())
+                if ((card as? NoteCardView)?.visibleWidth?.let { it >= 0f } == true) {
+                    applyDeleteClip(card, deleteCutMax().toFloat())
+                }
                 positionDeleteButton(card)
             }
         }
@@ -453,7 +450,7 @@ class NotesController(
             if (armedDelete) {
                 armedDelete = false
                 hideDeleteButton()
-                card.clipBounds = null
+                (card as? NoteCardView)?.visibleWidth = -1f
             }
             card.translationY = dy
             // 其他便签纸自动让位：在目标位置空出一块空间，提示可以松手放下
@@ -461,10 +458,10 @@ class NotesController(
         }
     }
 
-    /** 从卡片右侧裁掉 cut 像素（clipBounds 是视图自身坐标系，原点为卡片左上角，与在列表中的位置无关） */
+    /** 从卡片右侧裁掉 cut 像素：卡片自绘圆角矩形，左右两端都保持圆角，文字位置不变（左侧内边距不变） */
     private fun applyDeleteClip(card: FrameLayout, cut: Float) {
-        val visibleW = (card.width - cut).toInt().coerceAtLeast(dp(24))
-        card.clipBounds = Rect(0, 0, visibleW, card.height)
+        val visibleW = (card.width - cut).coerceAtLeast(dp(24).toFloat())
+        (card as? NoteCardView)?.visibleWidth = visibleW
     }
 
     /** 拖动时其他便签纸让位：空出 targetIndex 处的插入位置（动画平滑过渡） */
@@ -597,7 +594,7 @@ class NotesController(
             card.translationZ = dp(3).toFloat()
             card.scaleX = 1f
             card.scaleY = 1f
-            card.clipBounds = null
+            (card as? NoteCardView)?.visibleWidth = -1f
         }
         // 让位的其他纸归位
         for (id in shiftDelta.keys) {
