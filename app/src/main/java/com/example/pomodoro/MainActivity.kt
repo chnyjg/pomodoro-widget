@@ -51,7 +51,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var noteList: LinearLayout
     private lateinit var etNote: EditText
-    private lateinit var btnNoteDelete: View
+    private var armedDeleteId = 0L   // 长按标签后待删除的那一条（显示红叉）
     private var notes = mutableListOf<NoteItem>()
     // 便签小标签配色：未选中用浅粉彩（压下去的感觉），选中用同色相饱和深色高亮
     private val noteColors = intArrayOf(
@@ -230,7 +230,6 @@ class MainActivity : AppCompatActivity() {
                             editingNoteId = notes.firstOrNull()?.id ?: 0L
                             val cur = notes.firstOrNull { it.id == editingNoteId }
                             etNote.setText(cur?.text ?: "")
-                            btnNoteDelete.visibility = if (cur != null) View.VISIBLE else View.GONE
                         }
                         renderNotes()
                     }
@@ -448,6 +447,7 @@ class MainActivity : AppCompatActivity() {
             pageViews[i].visibility = if (sel) View.VISIBLE else View.GONE
         }
         prefs.edit().putInt("activeTab", index).apply()
+        armedDeleteId = 0L
         if (index == 1 && workout.date != TimerService.todayStr()) workout = buildWorkoutController()
         if (index == 2) {
             val oldEdit = editingNoteId
@@ -460,7 +460,6 @@ class MainActivity : AppCompatActivity() {
             if (editingNoteId != oldEdit) {
                 val cur = notes.firstOrNull { it.id == editingNoteId }
                 etNote.setText(cur?.text ?: "")
-                btnNoteDelete.visibility = if (cur != null) View.VISIBLE else View.GONE
             }
             renderNotes()
         }
@@ -469,19 +468,24 @@ class MainActivity : AppCompatActivity() {
     private fun initNotes() {
         noteList = findViewById(R.id.note_list)
         etNote = findViewById(R.id.et_note)
-        btnNoteDelete = findViewById(R.id.btn_note_delete)
         notes = NoteStore.load(prefs)
-        findViewById<View>(R.id.btn_note_save).setOnClickListener { saveNote() }
-        findViewById<View>(R.id.btn_note_back).setOnClickListener { goHome() }
-        btnNoteDelete.setOnClickListener { deleteNote() }
-        // 任务标记：文本里 "@任务" 渲染成复选框，@#任务 表示已完成（勾 + 灰字 + 删除线）
+        // 输入即自动保存；任务标记 "@任务" 渲染成复选框，@#任务 表示已完成
         etNote.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
-                if (s != null) applyTodoSpans(s)
+                if (s != null) {
+                    applyTodoSpans(s)
+                    commitNoteEdit()
+                }
             }
         })
+        // 点输入区即取消待删除状态
+        etNote.setOnClickListener { disarmDelete() }
+        findViewById<View>(R.id.page_notes).apply {
+            isClickable = true
+            setOnClickListener { disarmDelete() }
+        }
         etNote.setOnTouchListener { _, ev ->
             if (ev.action == MotionEvent.ACTION_UP) {
                 val layout = etNote.layout
@@ -581,6 +585,7 @@ class MainActivity : AppCompatActivity() {
         etNote.background = noteEditorBg(Color.WHITE)
         for ((idx, n) in notes.withIndex()) {
             val sel = n.id == editingNoteId
+            val armed = n.id == armedDeleteId
             val hi = noteHiColors[idx % noteHiColors.size]
             val lo = noteColors[idx % noteColors.size]
             if (sel) {
@@ -588,12 +593,30 @@ class MainActivity : AppCompatActivity() {
                 etNote.background = noteEditorBg(noteEditorColors[idx % noteEditorColors.size])
             }
             val tv = TextView(this).apply {
-                // 标签只保留形状和颜色，不显示文字
-                // 选中：饱和深色高亮；未选中：浅粉彩压暗
-                background = noteItemBg(if (sel) hi else lo)
+                if (armed) {
+                    // 长按后变红底白叉，点它即删除该标签及文字
+                    text = "×"
+                    textSize = 20f
+                    gravity = Gravity.CENTER
+                    includeFontPadding = false
+                    setTextColor(Color.WHITE)
+                    background = noteItemBg(0xFFE53935.toInt())
+                } else {
+                    // 标签只保留形状和颜色：选中饱和深色高亮，未选中浅粉彩压暗
+                    background = noteItemBg(if (sel) hi else lo)
+                }
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { selectNote(n) }
+                setOnClickListener {
+                    if (armed) confirmDeleteNote(n.id) else selectNote(n)
+                }
+                setOnLongClickListener {
+                    if (armedDeleteId != n.id) {
+                        armedDeleteId = n.id
+                        renderNotes()
+                    }
+                    true
+                }
             }
             noteList.addView(tv, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, itemH
@@ -622,6 +645,13 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    private fun disarmDelete() {
+        if (armedDeleteId != 0L) {
+            armedDeleteId = 0L
+            renderNotes()
+        }
+    }
+
     private fun nextNoteId(): Long {
         var id = System.currentTimeMillis()
         while (notes.any { it.id == id }) id++
@@ -641,66 +671,44 @@ class MainActivity : AppCompatActivity() {
         NoteStore.save(prefs, notes)
     }
 
-    private fun discardNoteEdit() {
-        editingNoteId = 0L
-        etNote.setText("")
-        btnNoteDelete.visibility = View.GONE
-        renderNotes()
-    }
-
     private fun selectNote(n: NoteItem) {
         if (n.id == editingNoteId) return
         commitNoteEdit()
+        armedDeleteId = 0L
         val cur = notes.firstOrNull { it.id == n.id } ?: n
         editingNoteId = cur.id
         etNote.setText(cur.text)
         etNote.setSelection(cur.text.length)
-        btnNoteDelete.visibility = View.VISIBLE
         renderNotes()
     }
 
     /** 点「＋」在现有标签下方追加一条新彩色标签并选中，立即落盘 */
     private fun startNewNote() {
         commitNoteEdit()
+        armedDeleteId = 0L
         val id = nextNoteId()
         notes.add(NoteItem(id, "", System.currentTimeMillis()))
         NoteStore.save(prefs, notes)
         editingNoteId = id
-        btnNoteDelete.visibility = View.VISIBLE
         etNote.setText("")
         renderNotes()
         etNote.requestFocus()
     }
 
-    private fun saveNote() {
-        val text = etNote.text.toString().trim()
-        if (text.isEmpty()) return
-        if (editingNoteId != 0L) {
-            val idx = notes.indexOfFirst { it.id == editingNoteId }
-            if (idx >= 0) {
-                notes[idx] = notes[idx].copy(text = text)
-                NoteStore.save(prefs, notes)
-            }
-        } else {
-            val id = nextNoteId()
-            notes.add(NoteItem(id, text, System.currentTimeMillis()))
+    /** 长按标签后点叉：删除该标签及其中文字；删的是当前条则切到相邻一条 */
+    private fun confirmDeleteNote(id: Long) {
+        val idx = notes.indexOfFirst { it.id == id }
+        if (idx >= 0) {
+            notes.removeAt(idx)
             NoteStore.save(prefs, notes)
-            editingNoteId = id
-            btnNoteDelete.visibility = View.VISIBLE
+            if (editingNoteId == id) {
+                val next = notes.getOrNull(minOf(idx, notes.lastIndex))
+                editingNoteId = next?.id ?: 0L
+                etNote.setText(next?.text ?: "")
+                if (next != null) etNote.setSelection(next.text.length)
+            }
         }
-        renderNotes()
-    }
-
-    private fun deleteNote() {
-        if (editingNoteId == 0L) return
-        val idx = notes.indexOfFirst { it.id == editingNoteId }
-        if (idx < 0) return
-        notes.removeAt(idx)
-        NoteStore.save(prefs, notes)
-        val next = notes.getOrNull(minOf(idx, notes.lastIndex))
-        editingNoteId = next?.id ?: 0L
-        etNote.setText(next?.text ?: "")
-        btnNoteDelete.visibility = if (next != null) View.VISIBLE else View.GONE
+        armedDeleteId = 0L
         renderNotes()
     }
 }
