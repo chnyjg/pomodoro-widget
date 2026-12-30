@@ -151,7 +151,7 @@ class NoteCardView(context: Context) : FrameLayout(context) {
         }
     }
 
-    /** 在可见区域右边缘画卷起的纸卷：整高圆柱侧壁（平视看不到上下端面）+ 滚动纤维纹理；光从上方打来，阴影只藏在卷筒下部 */
+    /** 在可见区域右边缘画卷起的纸卷：整高圆柱侧壁（平视看不到上下端面），纯哑光横向渐变，无纹理、上下明暗一致 */
     private fun drawRoll(canvas: Canvas, w: Float) {
         val f = rollFraction
         if (f <= 0.01f || w <= 0f) return
@@ -164,7 +164,7 @@ class NoteCardView(context: Context) : FrameLayout(context) {
         val mid = blend(bgColor, 0xFF000000.toInt(), 0.02f)
         val dark2 = blend(bgColor, 0xFF000000.toInt(), 0.21f)
 
-        // 圆柱侧壁：整高横向暗-中-暗渐变（哑光，无白色高光；不画端面椭圆，避免露出卡片底色的小三角）
+        // 圆柱侧壁：整高横向暗-中-暗渐变（哑光，无白色高光、无纤维条纹、上下一样深浅）
         rollPaint.shader = LinearGradient(
             left, 0f, w, 0f,
             intArrayOf(dark, mid, mid, dark2),
@@ -174,41 +174,6 @@ class NoteCardView(context: Context) : FrameLayout(context) {
         rollPaint.style = Paint.Style.FILL
         canvas.drawRect(left, 0f, w, h, rollPaint)
         rollPaint.shader = null
-
-        // 纸张纤维纹理：随卷起进度滚动，像纸在卷动
-        rollPaint.style = Paint.Style.STROKE
-        rollPaint.strokeWidth = 1f * density
-        rollPaint.color = blend(bgColor, 0xFF000000.toInt(), 0.06f)
-        val step = 5f * density
-        val scroll = (f * step * 3f) % step
-        var y = scroll
-        var i = 0
-        while (y < h) {
-            val frac = ((i * 37) % 11) / 11f
-            val startFrac = 0.10f + 0.22f * frac
-            val endFrac = 0.68f + 0.22f * (((i * 53) % 7) / 7f)
-            canvas.drawLine(
-                left + rollW * startFrac, y,
-                left + rollW * endFrac, y,
-                rollPaint
-            )
-            y += step
-            i++
-        }
-
-        // 阴影藏在卷筒下部：仅底部一小段很淡的渐暗，不要明显发黑
-        val bottomShadow = (8f * density).coerceAtMost(h * 0.25f)
-        rollShadowPaint.shader = LinearGradient(
-            0f, h - bottomShadow, 0f, h,
-            0x00000000, 0x1E000000, Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(left, h - bottomShadow, w, h, rollShadowPaint)
-
-        // 左侧卷口厚度线
-        val rx = rollW / 2f
-        rollPaint.color = blend(bgColor, 0xFF000000.toInt(), 0.13f)
-        canvas.drawLine(left + rx * 0.9f, 0f, left + rx * 0.9f, h, rollPaint)
-        rollPaint.style = Paint.Style.FILL
     }
 
     private fun blend(c: Int, o: Int, f: Float): Int {
