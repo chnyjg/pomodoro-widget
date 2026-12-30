@@ -26,7 +26,8 @@ class WorkoutLogController(
     private val root: View,
     private val prefs: SharedPreferences,
     val date: String,
-    private val embedded: Boolean = false
+    private val embedded: Boolean = false,
+    private val onBack: (() -> Unit)? = null
 ) {
     companion object {
         const val REQ_EXERCISE = 102
@@ -72,9 +73,7 @@ class WorkoutLogController(
     fun setup() {
         if (embedded) {
             root.findViewById<View>(R.id.tv_title).visibility = View.GONE
-            root.findViewById<View>(R.id.btn_back).visibility = View.GONE
-            val saveBtn = root.findViewById<Button>(R.id.btn_save_group)
-            (saveBtn.layoutParams as LinearLayout.LayoutParams).marginStart = 0
+            root.findViewById<Button>(R.id.btn_back).setOnClickListener { onBack?.invoke() }
         } else {
             root.findViewById<TextView>(R.id.tv_title).text =
                 if (date == TimerService.todayStr()) "记录本组运动" else "补录运动"

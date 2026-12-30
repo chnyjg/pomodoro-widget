@@ -350,8 +350,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    private fun buildWorkoutController() = WorkoutLogController(
-        this, findViewById(R.id.page_workout), prefs, TimerService.todayStr(), embedded = true
+    /** 返回键统一回桌面；标签间切换由顶部标签栏负责 */
+    private fun goHome() {
+        try {
+            startActivity(Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_HOME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) { }
+    }
+
+    private fun buildWorkoutController(): WorkoutLogController = WorkoutLogController(
+        this, findViewById(R.id.page_workout), prefs, TimerService.todayStr(), embedded = true,
+        onBack = { goHome() }
     )
 
     private fun initTabs() {
@@ -402,10 +412,7 @@ class MainActivity : AppCompatActivity() {
         btnNoteDelete = findViewById(R.id.btn_note_delete)
         notes = NoteStore.load(prefs)
         findViewById<View>(R.id.btn_note_save).setOnClickListener { saveNote() }
-        findViewById<View>(R.id.btn_note_back).setOnClickListener {
-            discardNoteEdit()
-            showTab(0)
-        }
+        findViewById<View>(R.id.btn_note_back).setOnClickListener { goHome() }
         btnNoteDelete.setOnClickListener { deleteNote() }
         renderNotes()
     }
