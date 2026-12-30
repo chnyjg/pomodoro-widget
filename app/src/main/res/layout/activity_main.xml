@@ -5,12 +5,12 @@
     android:orientation="vertical"
     android:background="#f0f0f2">
 
-    <!-- 顶部标签栏 -->
+    <!-- 顶部标签栏：底色与状态栏深灰同色，浅色标签的上圆角才看得出来 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:orientation="horizontal"
-        android:background="#e4e4e8"
+        android:background="#5A5A5E"
         android:baselineAligned="false">
 
         <TextView
@@ -24,6 +24,11 @@
             android:clickable="true"
             android:focusable="true" />
 
+        <View
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:background="#BDBDC4" />
+
         <TextView
             android:id="@+id/tab_workout"
             android:layout_width="0dp"
@@ -34,6 +39,11 @@
             android:textSize="16sp"
             android:clickable="true"
             android:focusable="true" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:background="#BDBDC4" />
 
         <TextView
             android:id="@+id/tab_notes"

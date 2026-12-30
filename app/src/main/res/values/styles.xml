@@ -4,6 +4,7 @@
     <style name="Theme.Pomodoro" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowBackground">#f0f0f2</item>
+        <item name="android:statusBarColor">#5A5A5E</item>
         <item name="android:textColor">#1a1a1a</item>
         <item name="buttonStyle">@style/RoundedButton</item>
         <item name="android:buttonStyle">@style/RoundedButton</item>

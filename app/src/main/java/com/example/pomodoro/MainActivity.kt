@@ -385,7 +385,7 @@ class MainActivity : AppCompatActivity() {
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-            setColor(Color.parseColor(if (selected) "#f0f0f2" else "#dadade"))
+            setColor(Color.parseColor(if (selected) "#f0f0f2" else "#e4e4e8"))
         }
     }
 
