@@ -225,7 +225,7 @@
                 android:id="@+id/btn_save"
                 android:layout_width="match_parent"
                 android:layout_height="56dp"
-                android:text="保存并启动悬浮窗"
+                android:text="启动悬浮窗"
                 android:textSize="17sp"
                 android:layout_marginTop="8dp" />
 

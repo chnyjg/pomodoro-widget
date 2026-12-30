@@ -296,7 +296,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshButton() {
         val ok = hasOverlay() && hasNotif()
         val btnSave = findViewById<Button>(R.id.btn_save)
-        btnSave.text = if (ok) "保存并启动悬浮窗" else "① 授予必要权限"
+        btnSave.text = if (ok) "启动悬浮窗" else "① 授予必要权限"
         btnSave.setOnClickListener {
             if (ok) saveAndLaunch() else requestPerms()
         }
