@@ -16,9 +16,9 @@ object NoteStore {
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
             val text = o.optString("text", "")
-            if (text.isBlank()) continue
             val id = o.optLong("id", 0L)
             if (id == 0L) continue
+            // 点「＋」新建但还没写内容的空白标签也保留
             list.add(NoteItem(id, text, o.optLong("ts", id)))
         }
         // 按创建顺序：先写的在上，点「＋」新增的排在下方

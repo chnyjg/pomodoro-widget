@@ -527,11 +527,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun discardNoteEdit() {
-        // 点「＋」生成但还没写内容的新标签，切走时清掉，不留空白
-        if (editingNoteId != 0L) {
-            val idx = notes.indexOfFirst { it.id == editingNoteId }
-            if (idx >= 0 && notes[idx].text.isBlank()) notes.removeAt(idx)
-        }
         editingNoteId = 0L
         etNote.setText("")
         btnNoteDelete.visibility = View.GONE
@@ -540,7 +535,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun selectNote(n: NoteItem) {
         if (n.id == editingNoteId) return
-        discardNoteEdit()
         editingNoteId = n.id
         etNote.setText(n.text)
         etNote.setSelection(n.text.length)
@@ -548,13 +542,14 @@ class MainActivity : AppCompatActivity() {
         renderNotes()
     }
 
-    /** 点「＋」在底部追加一条新标签并选中，让它与输入区连成一体 */
+    /** 点「＋」在现有标签下方追加一条新彩色标签并选中，立即落盘 */
     private fun startNewNote() {
-        discardNoteEdit()
         val id = nextNoteId()
         notes.add(NoteItem(id, "", System.currentTimeMillis()))
+        NoteStore.save(prefs, notes)
         editingNoteId = id
         btnNoteDelete.visibility = View.VISIBLE
+        etNote.setText("")
         renderNotes()
         etNote.requestFocus()
     }
