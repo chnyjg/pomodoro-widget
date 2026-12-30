@@ -73,7 +73,7 @@ class WorkoutLogController(
     fun setup() {
         if (embedded) {
             root.findViewById<View>(R.id.tv_title).visibility = View.GONE
-            root.findViewById<Button>(R.id.btn_back).setOnClickListener { onBack?.invoke() }
+            root.findViewById<View>(R.id.btn_back).setOnClickListener { onBack?.invoke() }
         } else {
             root.findViewById<TextView>(R.id.tv_title).text =
                 if (date == TimerService.todayStr()) "记录本组运动" else "补录运动"
@@ -96,7 +96,7 @@ class WorkoutLogController(
         // 今天已记录的动作视为已固定排位，之后点选的新动作排到它们后面，不会把已记录项挤走
         pinnedOrder.addAll(recordedToday)
         tagList = root.findViewById(R.id.tag_list)
-        val btnSave = root.findViewById<Button>(R.id.btn_save_group)
+        val btnSave = root.findViewById<TextView>(R.id.btn_save_group)
         wheelContainer = root.findViewById(R.id.wheel_container)
         detailScroll = root.findViewById(R.id.detail_scroll)
         detailList = root.findViewById(R.id.detail_list)

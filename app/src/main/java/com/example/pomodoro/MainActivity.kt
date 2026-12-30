@@ -44,7 +44,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var noteList: LinearLayout
     private lateinit var etNote: EditText
-    private lateinit var btnNoteDelete: Button
+    private lateinit var btnNoteDelete: View
     private var notes = mutableListOf<NoteItem>()
     private var editingNoteId = 0L
     private var activeTab = 0

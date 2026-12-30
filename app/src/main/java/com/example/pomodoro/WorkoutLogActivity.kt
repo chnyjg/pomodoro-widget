@@ -3,7 +3,7 @@ package com.example.pomodoro
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Button
+import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 
 /** 外部入口（悬浮窗木鱼 / 日历补录）的运动记录页：内容与「运动」标签共用 WorkoutLogController */
@@ -23,7 +23,7 @@ class WorkoutLogActivity : AppCompatActivity() {
         val date = intent.getStringExtra(EXTRA_DATE) ?: TimerService.todayStr()
         val fromFloat = intent.getBooleanExtra(EXTRA_FROM_FLOAT, false)
         controller = WorkoutLogController(this, findViewById(android.R.id.content), prefs, date)
-        findViewById<Button>(R.id.btn_back).setOnClickListener { returnToOrigin(fromFloat) }
+        findViewById<View>(R.id.btn_back).setOnClickListener { returnToOrigin(fromFloat) }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
