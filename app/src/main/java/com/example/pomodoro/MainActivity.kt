@@ -402,6 +402,10 @@ class MainActivity : AppCompatActivity() {
         btnNoteDelete = findViewById(R.id.btn_note_delete)
         notes = NoteStore.load(prefs)
         findViewById<View>(R.id.btn_note_save).setOnClickListener { saveNote() }
+        findViewById<View>(R.id.btn_note_back).setOnClickListener {
+            discardNoteEdit()
+            showTab(0)
+        }
         btnNoteDelete.setOnClickListener { deleteNote() }
         renderNotes()
     }
@@ -453,11 +457,15 @@ class MainActivity : AppCompatActivity() {
         renderNotes()
     }
 
-    private fun startNewNote() {
+    private fun discardNoteEdit() {
         editingNoteId = 0L
         etNote.setText("")
         btnNoteDelete.visibility = View.GONE
         renderNotes()
+    }
+
+    private fun startNewNote() {
+        discardNoteEdit()
         etNote.requestFocus()
     }
 

@@ -451,6 +451,15 @@
                 android:visibility="gone" />
 
             <Button
+                android:id="@+id/btn_note_back"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_weight="1"
+                android:text="返回"
+                android:textSize="17sp"
+                android:layout_marginEnd="6dp" />
+
+            <Button
                 android:id="@+id/btn_note_save"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
