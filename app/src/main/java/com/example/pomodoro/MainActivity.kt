@@ -574,8 +574,18 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                         if (paraTouchMoved) {
-                            etNote.scrollBy(0, (lastMoveY - ev.rawY).toInt())
-                            lastMoveY = ev.rawY
+                            // 只有正文超出输入区高度时才允许滚动，且夹在合法范围内；短文本（几段话）完全不动
+                            val layout = etNote.layout
+                            val contentH = (layout?.height ?: 0) +
+                                etNote.totalPaddingTop + etNote.totalPaddingBottom
+                            val maxScroll = (contentH - etNote.height).coerceAtLeast(0)
+                            if (maxScroll > 0) {
+                                val cur = etNote.scrollY
+                                val next = (cur + (lastMoveY - ev.rawY)).toInt()
+                                    .coerceIn(0, maxScroll)
+                                if (next != cur) etNote.scrollTo(0, next)
+                                lastMoveY = ev.rawY
+                            }
                         }
                         true
                     }
