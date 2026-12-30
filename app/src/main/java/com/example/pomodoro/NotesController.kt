@@ -62,6 +62,8 @@ class NotesController(
     private var dragId = 0L
     private var downX = 0f
     private var downY = 0f
+    private var downSelStart = 0
+    private var downSelEnd = 0
     private var lockedY = 0f
     private var touchMoved = false
     private var lastTargetIndex = -1
@@ -323,6 +325,8 @@ class NotesController(
                 touchMoved = false
                 downX = ev.rawX
                 downY = ev.rawY
+                downSelStart = edit.selectionStart.coerceAtLeast(0)
+                downSelEnd = edit.selectionEnd.coerceAtLeast(0)
                 longPress?.let { edit.removeCallbacks(it) }
                 val r = Runnable {
                     if (!touchMoved && !dragging) {
@@ -348,6 +352,26 @@ class NotesController(
                         longPress?.let { edit.removeCallbacks(it) }
                     }
                 }
+                // 不必长按：按住便签条直接向左滑，即露出删除键
+                if (touchMoved) {
+                    val dx = ev.rawX - downX
+                    val dy = ev.rawY - downY
+                    if (dx < -dp(36) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.2f) {
+                        edit.cancelLongPress()
+                        longPress?.let { edit.removeCallbacks(it) }
+                        // 还原系统可能被拖动过的光标位置
+                        val len = edit.text.length
+                        edit.setSelection(
+                            downSelStart.coerceIn(0, len), downSelEnd.coerceIn(0, len)
+                        )
+                        startDrag(card, edit, id, lift = false)
+                        armedDelete = true
+                        lockedY = 0f
+                        showDeleteButton()
+                        handleDrag(ev)
+                        return true
+                    }
+                }
                 return false
             }
             MotionEvent.ACTION_UP -> {
@@ -370,7 +394,7 @@ class NotesController(
         return false
     }
 
-    private fun startDrag(card: FrameLayout, edit: EditText, id: Long) {
+    private fun startDrag(card: FrameLayout, edit: EditText, id: Long, lift: Boolean = true) {
         dragging = true
         armedDelete = false
         pendingDelete = false
@@ -383,14 +407,14 @@ class NotesController(
         edit.isPressed = false
         edit.parent?.requestDisallowInterceptTouchEvent(true)
         card.translationZ = dp(10).toFloat()
-        card.animate().scaleX(1.02f).scaleY(1.02f).setDuration(100).start()
+        if (lift) card.animate().scaleX(1.02f).scaleY(1.02f).setDuration(100).start()
     }
 
     private fun handleDrag(ev: MotionEvent) {
         val card = dragCard ?: return
         val dx = ev.rawX - downX
         val dy = ev.rawY - downY
-        val threshold = dp(56).toFloat()
+        val threshold = dp(36).toFloat()
         if (dx < -threshold) {
             if (!armedDelete) {
                 armedDelete = true
