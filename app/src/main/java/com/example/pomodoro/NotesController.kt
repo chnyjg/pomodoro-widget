@@ -461,11 +461,10 @@ class NotesController(
         }
     }
 
-    /** 从卡片右侧裁掉 cut 像素（裁剪矩形用父坐标系，含卡片上下偏移） */
+    /** 从卡片右侧裁掉 cut 像素（clipBounds 是视图自身坐标系，原点为卡片左上角，与在列表中的位置无关） */
     private fun applyDeleteClip(card: FrameLayout, cut: Float) {
         val visibleW = (card.width - cut).toInt().coerceAtLeast(dp(24))
-        val top = card.top + card.translationY.toInt()
-        card.clipBounds = Rect(card.left, top, card.left + visibleW, top + card.height)
+        card.clipBounds = Rect(0, 0, visibleW, card.height)
     }
 
     /** 拖动时其他便签纸让位：空出 targetIndex 处的插入位置（动画平滑过渡） */
