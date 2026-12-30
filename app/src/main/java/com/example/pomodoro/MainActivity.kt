@@ -86,6 +86,7 @@ class MainActivity : AppCompatActivity() {
     private var paraOverlay: FrameLayout? = null
     private var paraCardTop = 0f
     private var paraCardH = 0
+    private var paraDragIndex = -1
     private var paraLockedY = 0f
     private var paraDragText = ""
     private var paraInsertIndex = 0
@@ -697,16 +698,9 @@ class MainActivity : AppCompatActivity() {
         // 原段落索引（删除前）
         val idx = paraRanges(s).indexOfFirst { it.first == r.first }
 
-        // 从正文中剪掉该段（连同相邻换行）
-        val ed = etNote.text
-        var delStart = r.first
-        var delEnd = r.last + 1
-        if (delEnd < ed.length && ed[delEnd] == '\n') {
-            delEnd++
-        } else if (delStart > 0 && ed[delStart - 1] == '\n') {
-            delStart--
-        }
-        ed.delete(delStart, delEnd)
+        // 拖动期间不从正文剪掉该段，只在原位把它隐去（保留占位），避免其余段落重排错位；
+        // 松手/删除时再真正改动正文
+        hideDraggedPara(r)
 
         val root = findViewById<ViewGroup>(android.R.id.content)
         val edLoc = IntArray(2)
@@ -715,8 +709,9 @@ class MainActivity : AppCompatActivity() {
         root.getLocationInWindow(rootLoc)
         paraCardTop = topInView.toFloat()
         paraCardH = h
+        paraDragIndex = idx
         paraDragText = s.substring(r.first, r.last + 1)
-        paraInsertIndex = idx.coerceAtMost(paraRanges(etNote.text.toString()).size)
+        paraInsertIndex = idx.coerceAtMost(paraRanges(s).size - 1)
         paraDragging = true
         paraArmedDelete = false
 
@@ -774,34 +769,79 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** 拖动期间把原段落文字隐去（与输入区底色同色），占位不动，避免其余段落重排 */
+    private fun hideDraggedPara(r: IntRange) {
+        val ed = etNote.text
+        val end = (r.last + 1).coerceAtMost(ed.length)
+        if (r.first >= end) return
+        ed.getSpans(r.first, end, ImageSpan::class.java).forEach { ed.removeSpan(it) }
+        ed.getSpans(r.first, end, ForegroundColorSpan::class.java).forEach { ed.removeSpan(it) }
+        ed.getSpans(r.first, end, StrikethroughSpan::class.java).forEach { ed.removeSpan(it) }
+        val ni = notes.indexOfFirst { it.id == editingNoteId }
+        val bg = if (ni >= 0) noteEditorColors[ni % noteEditorColors.size] else Color.WHITE
+        ed.setSpan(ForegroundColorSpan(bg), r.first, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+
+    /** 取消拖动时恢复被隐去的段落显示 */
+    private fun restoreHiddenPara() {
+        applyTodoSpans(etNote.text)
+    }
+
+    /** 把拖动段落从正文中删掉（连同相邻换行） */
+    private fun deleteDraggedPara() {
+        val ed = etNote.text
+        val s = ed.toString()
+        val r = paraRanges(s).getOrNull(paraDragIndex) ?: return
+        var delStart = r.first
+        var delEnd = (r.last + 1).coerceAtMost(ed.length)
+        if (delEnd < ed.length && ed[delEnd] == '\n') {
+            delEnd++
+        } else if (delStart > 0 && ed[delStart - 1] == '\n') {
+            delStart--
+        }
+        if (delStart < delEnd) ed.delete(delStart, delEnd)
+    }
+
+    /** 松手落位：把拖动段落移到剩余段落的第 index 个位置 */
+    private fun dropDraggedPara(index: Int) {
+        deleteDraggedPara()
+        insertDraggedPara(index)
+        removeParaCard()
+    }
+
     /** 纸片中心当前位于剩余段落列表的插入位置 */
     private fun insertionIndexAtCard(): Int {
         val layout = etNote.layout ?: return paraInsertIndex
         val cardCenterInView = paraCardTop + (paraCard?.translationY ?: 0f) + paraCardH / 2f
         val yText = cardCenterInView - etNote.totalPaddingTop + etNote.scrollY
         val ranges = paraRanges(etNote.text.toString())
-        for ((i, r) in ranges.withIndex()) {
+        val remaining = ranges.filterIndexed { i, _ -> i != paraDragIndex }
+        for ((i, r) in remaining.withIndex()) {
             val ls = layout.getLineForOffset(r.first)
             val le = layout.getLineForOffset(r.last)
             val mid = (layout.getLineTop(ls) + layout.getLineBottom(le)) / 2f
             if (yText < mid) return i
         }
-        return ranges.size
+        return remaining.size
     }
 
     /** 纸片应落入的 Y 偏移（相对初始位置），用于松手回位动画 */
     private fun paraSlotTranslationY(index: Int): Float {
         val layout = etNote.layout ?: return 0f
         val s = etNote.text.toString()
-        val ranges = paraRanges(s)
-        val off = when {
-            s.isEmpty() -> 0
-            index <= 0 -> 0
-            index >= ranges.size -> s.length
-            else -> ranges[index].first
+        val remaining = paraRanges(s).filterIndexed { i, _ -> i != paraDragIndex }
+        val topOffset = etNote.totalPaddingTop - etNote.scrollY
+        val targetTop: Int = if (remaining.isEmpty()) {
+            etNote.totalPaddingTop
+        } else if (index >= remaining.size) {
+            val last = remaining.last()
+            val le = layout.getLineForOffset(last.last)
+            topOffset + layout.getLineBottom(le) - paraCardH
+        } else {
+            val r = remaining[index.coerceAtLeast(0)]
+            val ls = layout.getLineForOffset(r.first)
+            topOffset + layout.getLineTop(ls)
         }
-        val line = layout.getLineForOffset(off.coerceIn(0, s.length))
-        val targetTop = etNote.totalPaddingTop - etNote.scrollY + layout.getLineTop(line)
         return targetTop - paraCardTop
     }
 
@@ -865,8 +905,7 @@ class MainActivity : AppCompatActivity() {
         paraDragging = false
         val targetY = paraSlotTranslationY(paraInsertIndex)
         card.animate().translationY(targetY).setDuration(160).withEndAction {
-            insertDraggedPara(paraInsertIndex)
-            removeParaCard()
+            dropDraggedPara(paraInsertIndex)
         }.start()
     }
 
@@ -911,22 +950,25 @@ class MainActivity : AppCompatActivity() {
         paraOverlay = null
         paraArmedDelete = false
         paraPending = false
+        paraDragIndex = -1
+        paraLockedY = 0f
         paraDragText = ""
     }
 
-    /** 点红色删除键：纸片淡出丢弃（文字已在拿起时从正文剪出） */
+    /** 点红色删除键：纸片淡出丢弃，再把该段从正文删掉 */
     private fun confirmDeleteParaCard() {
         val card = paraCard ?: return
         hideParaDeleteButton()
         paraPending = false
         paraDragging = false
         card.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).setDuration(140).withEndAction {
+            deleteDraggedPara()
             removeParaCard()
             commitNoteEdit()
         }.start()
     }
 
-    /** 待删除时点别处：取消删除，纸片滑回插入位并插回正文 */
+    /** 待删除时点别处：取消删除，纸片滑回原位，恢复段落显示 */
     private fun cancelParaPending() {
         if (!paraPending) return
         val card = paraCard ?: return
@@ -934,10 +976,9 @@ class MainActivity : AppCompatActivity() {
         hideParaDeleteButton()
         card.clipBounds = null
         card.translationX = 0f
-        val targetY = paraSlotTranslationY(paraInsertIndex)
-        card.animate().translationY(targetY).scaleX(1f).scaleY(1f)
+        card.animate().translationY(0f).scaleX(1f).scaleY(1f)
             .setDuration(150).withEndAction {
-                insertDraggedPara(paraInsertIndex)
+                restoreHiddenPara()
                 removeParaCard()
             }.start()
     }
