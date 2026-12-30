@@ -14,9 +14,16 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.Editable
+import android.text.Spanned
 import android.text.TextUtils
+import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
+import android.text.style.ImageSpan
+import android.text.style.StrikethroughSpan
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -467,7 +474,82 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btn_note_save).setOnClickListener { saveNote() }
         findViewById<View>(R.id.btn_note_back).setOnClickListener { goHome() }
         btnNoteDelete.setOnClickListener { deleteNote() }
+        // 任务标记：文本里 "@任务" 渲染成复选框，@#任务 表示已完成（勾 + 灰字 + 删除线）
+        etNote.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (s != null) applyTodoSpans(s)
+            }
+        })
+        etNote.setOnTouchListener { _, ev ->
+            if (ev.action == MotionEvent.ACTION_UP) {
+                val layout = etNote.layout
+                if (layout != null) {
+                    val off = layout.getOffsetForHorizontal(
+                        layout.getLineForVertical(ev.y.toInt()), ev.x
+                    )
+                    val text = etNote.text
+                    val spans = text.getSpans(
+                        maxOf(0, off - 1), minOf(text.length, off + 1), ImageSpan::class.java
+                    )
+                    val hit = spans.firstOrNull { off in text.getSpanStart(it)..text.getSpanEnd(it) }
+                    if (hit != null) {
+                        toggleTodo(hit)
+                        return@setOnTouchListener true
+                    }
+                }
+            }
+            false
+        }
         renderNotes()
+    }
+
+    /** 把文本里所有任务标记重画成复选框/@#完成态（灰度+删除线） */
+    private fun applyTodoSpans(editable: Editable) {
+        editable.getSpans(0, editable.length, ImageSpan::class.java).forEach { editable.removeSpan(it) }
+        editable.getSpans(0, editable.length, ForegroundColorSpan::class.java).forEach { editable.removeSpan(it) }
+        editable.getSpans(0, editable.length, StrikethroughSpan::class.java).forEach { editable.removeSpan(it) }
+        val s = editable.toString()
+        var from = 0
+        while (from < s.length) {
+            val at = s.indexOf('@', from)
+            if (at < 0) break
+            var lineEnd = s.indexOf('\n', at)
+            if (lineEnd < 0) lineEnd = s.length
+            val nextAt = s.indexOf('@', at + 1)
+            val end = if (nextAt in 0 until lineEnd) nextAt else lineEnd
+            val done = at + 1 < end && s[at + 1] == '#'
+            val markerEnd = if (done) at + 2 else at + 1
+            val box = ImageSpan(TodoBoxDrawable(dp(18), done), ImageSpan.ALIGN_BASELINE)
+            editable.setSpan(box, at, markerEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (done && markerEnd < end) {
+                editable.setSpan(
+                    ForegroundColorSpan(Color.parseColor("#9E9E9E")),
+                    markerEnd, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+                editable.setSpan(
+                    StrikethroughSpan(), markerEnd, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+            }
+            from = end
+        }
+    }
+
+    /** 点击复选框：未完成 → @# 完成；完成 → @ 未完成 */
+    private fun toggleTodo(span: ImageSpan) {
+        val text = etNote.text
+        val s = text.getSpanStart(span)
+        val e = text.getSpanEnd(span)
+        if (s < 0 || e <= s) return
+        val sel = etNote.selectionStart.coerceAtLeast(0)
+        val done = (e - s) >= 2
+        val replacement = if (done) "@" else "@#"
+        val delta = replacement.length - (e - s)
+        text.replace(s, e, replacement)
+        val newSel = (if (sel > e) sel + delta else sel).coerceIn(0, text.length)
+        etNote.setSelection(newSel)
+        applyTodoSpans(text)
     }
 
     /** 颜色压暗一级，用于未选中标签 */
