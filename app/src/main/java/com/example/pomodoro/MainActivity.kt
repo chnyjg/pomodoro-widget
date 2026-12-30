@@ -110,10 +110,10 @@ class MainActivity : AppCompatActivity() {
                 .apply()
             notifyServiceApply()
         }
-        findViewById<Button>(R.id.btn_today_minus).setOnClickListener {
+        findViewById<View>(R.id.btn_today_minus).setOnClickListener {
             if (todayCount > 0) { todayCount--; tvToday.text = todayCount.toString(); syncToday() }
         }
-        findViewById<Button>(R.id.btn_today_plus).setOnClickListener {
+        findViewById<View>(R.id.btn_today_plus).setOnClickListener {
             if (todayCount < 99) { todayCount++; tvToday.text = todayCount.toString(); syncToday() }
         }
         // 点“今日已完成”整行进入日历查看历史

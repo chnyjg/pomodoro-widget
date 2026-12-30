@@ -248,10 +248,15 @@
                 android:layout_width="0dp"
                 android:layout_height="0dp"
                 android:layout_weight="1" />
-            <Button
+            <TextView
                 android:id="@+id/btn_today_minus"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
+                android:background="@drawable/nav_btn_bg"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:clickable="true"
+                android:focusable="true"
                 android:text="-"
                 android:textSize="20sp" />
             <TextView
@@ -262,10 +267,15 @@
                 android:text="0"
                 android:textSize="18sp"
                 android:textStyle="bold" />
-            <Button
+            <TextView
                 android:id="@+id/btn_today_plus"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
+                android:background="@drawable/nav_btn_bg"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:clickable="true"
+                android:focusable="true"
                 android:text="+"
                 android:textSize="20sp" />
         </LinearLayout>
