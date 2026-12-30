@@ -93,8 +93,11 @@ class NotesController(
 
     private fun dp(v: Int): Int = (v * act.resources.displayMetrics.density).toInt()
 
-    /** 左滑删除：最多裁掉卡片右侧这么宽，刚好完整露出删除键（60dp 按钮 + 两侧留空） */
-    private fun deleteCutMax(): Int = dp(76)
+    /** 左滑删除：最多裁掉卡片右侧这么宽，卷到头后卷筒与删除键之间留出空隙 */
+    private fun deleteCutMax(): Int = dp(100)
+
+    /** 删除键左边缘距卡片右边缘的距离（固定位置，不随裁剪量移动） */
+    private fun deleteBtnLeftMargin(): Int = dp(76)
 
     /** 便签纸高度按行数动态设定：空纸 3 行；有文字时 = 文字行数 + 1 行 */
     private fun updateEditHeight(edit: EditText) {
@@ -550,7 +553,7 @@ class NotesController(
         root.getLocationInWindow(rootLoc)
         val bw = dp(60)
         val bh = dp(40)
-        val x = (cardLoc[0] - rootLoc[0] + card.width - deleteCutMax()).coerceAtLeast(0)
+        val x = (cardLoc[0] - rootLoc[0] + card.width - deleteBtnLeftMargin()).coerceAtLeast(0)
         val y = (cardLoc[1] - rootLoc[1] + (card.height - bh) / 2).coerceAtLeast(0)
         val lp = btn.layoutParams as FrameLayout.LayoutParams
         if (lp.leftMargin != x || lp.topMargin != y) {
@@ -561,8 +564,8 @@ class NotesController(
         // 删除键藏在卷纸便签下面：被卷起的纸盖住的部分裁掉，随卷起逐渐露出
         val vw = (card as? NoteCardView)?.visibleWidth ?: -1f
         val cut = if (vw >= 0f) card.width - vw else 0f
-        val visibleRight = card.width - cut          // 可见纸右边缘（卡片坐标）
-        val btnLeft = card.width - deleteCutMax()    // 按钮左边缘：卷到头时刚好贴着卷筒右缘
+        val visibleRight = card.width - cut                 // 可见纸右边缘（卡片坐标）
+        val btnLeft = card.width - deleteBtnLeftMargin()    // 按钮左边缘（固定）
         val clipLeft = (visibleRight - btnLeft).coerceIn(0f, bw.toFloat())
         btn.clipBounds = Rect(clipLeft.toInt(), 0, bw, bh)
     }
