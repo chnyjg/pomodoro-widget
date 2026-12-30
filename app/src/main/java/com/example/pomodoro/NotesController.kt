@@ -78,11 +78,12 @@ class NotesController(
 
     private fun dp(v: Int): Int = (v * act.resources.displayMetrics.density).toInt()
 
-    /** 单张便签纸的初始高度：约页面 1/3 */
-    private fun minCardHeight(): Int {
-        val h = root.height
-        if (h > dp(120)) return h / 3
-        return (act.resources.displayMetrics.heightPixels * 0.30f).toInt()
+    /** 便签纸高度按行数动态设定：空纸 3 行；有文字时 = 文字行数 + 1 行 */
+    private fun updateEditHeight(edit: EditText) {
+        val lh = edit.lineHeight.coerceAtLeast(1)
+        val lines = if (edit.text.isEmpty()) 3 else maxOf(2, edit.lineCount + 1)
+        val target = lines * lh
+        if (edit.minimumHeight != target) edit.minimumHeight = target
     }
 
     private fun newId(): Long {
@@ -101,34 +102,13 @@ class NotesController(
 
     private fun nextColor(color: Int): Int = (color + 1) % palette.size
 
-    /** 载入数据；旧版一条便签里含多段的，按换行拆成多张纸 */
+    /** 载入数据；没有便签时补一张空白纸 */
     private fun loadAndMigrate() {
         items = NoteStore.load(prefs)
-        var changed = false
-        if (items.any { it.text.contains('\n') }) {
-            val out = ArrayList<NoteItem>()
-            var seq = 0
-            for (old in items) {
-                val parts = old.text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
-                if (parts.isEmpty()) {
-                    out.add(old.copy(color = seq % palette.size))
-                    seq++
-                } else {
-                    for (p in parts) {
-                        out.add(NoteItem(newId(), p, 0L, seq % palette.size))
-                        seq++
-                    }
-                }
-            }
-            items = out
-            normalizeOrder()
-            changed = true
-        }
         if (items.isEmpty()) {
             items.add(NoteItem(System.currentTimeMillis(), "", System.currentTimeMillis(), 0))
-            changed = true
+            NoteStore.save(prefs, items)
         }
-        if (changed) NoteStore.save(prefs, items)
     }
 
     private fun buildDeleteButton() {
@@ -170,8 +150,7 @@ class NotesController(
         if (suppress) return
         for (item in items) {
             val e = editById[item.id] ?: continue
-            val t = e.text.toString()
-            if (!t.contains('\n')) updateItemText(item.id, t)
+            updateItemText(item.id, e.text.toString())
         }
     }
 
@@ -195,7 +174,6 @@ class NotesController(
     }
 
     private fun buildCard(item: NoteItem): FrameLayout {
-        val minH = minCardHeight()
         val color = palette[item.color.mod(palette.size)]
         val card = FrameLayout(act).apply {
             background = cardBackground(color)
@@ -203,7 +181,6 @@ class NotesController(
             clipToPadding = false
             clipChildren = false
             setPadding(dp(16), dp(14), dp(16), dp(14))
-            minimumHeight = minH
         }
         val edit = EditText(act).apply {
             background = null
@@ -221,24 +198,28 @@ class NotesController(
             overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
             includeFontPadding = true
-            minimumHeight = (minH - dp(28)).coerceAtLeast(dp(60))
         }
         suppress = true
         edit.setText(item.text)
         applyTodoSpans(edit.text, edit)
         suppress = false
+        updateEditHeight(edit)
+        // 换行后行数变化，重新按「文字行数 + 1 行」调整纸张高度
+        edit.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateEditHeight(edit) }
 
         edit.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable) {
                 if (suppress) return
-                if (s.contains('\n')) {
-                    splitOnNewline(item.id, edit, s)
+                // 连续两个换行（空行后再回车）才拆出新便签纸；单个回车只在当前纸内换行
+                if (s.contains("\n\n")) {
+                    splitOnBlankLine(item.id, edit, s)
                     return
                 }
                 applyTodoSpans(s, edit)
                 updateItemText(item.id, s.toString())
+                edit.post { updateEditHeight(edit) }
             }
         })
         edit.setOnKeyListener { _, keyCode, event ->
@@ -267,22 +248,24 @@ class NotesController(
         NoteStore.save(prefs, items)
     }
 
-    /** 回车换行：换行前内容留在本纸，换行后内容（可能为空）放进下方新纸，颜色与上一张不同 */
-    private fun splitOnNewline(itemId: Long, edit: EditText, s: Editable) {
+    /** 连续两个换行：前面的内容留在本纸（去掉末尾空行），后面的内容放进下方新纸，颜色与上一张不同 */
+    private fun splitOnBlankLine(itemId: Long, edit: EditText, s: Editable) {
         val idx = items.indexOfFirst { it.id == itemId }
         if (idx < 0) return
         val str = s.toString()
-        val parts = str.split('\n')
-        val before = parts[0]
-        val afterParts = parts.drop(1)
+        val cut = str.indexOf("\n\n")
+        if (cut < 0) return
+        val before = str.substring(0, cut)
+        val rest = str.substring(cut + 2)
 
         suppress = true
-        if (s.length != before.length || s.toString() != before) {
-            s.replace(0, s.length, before)
-        }
+        s.replace(0, s.length, before)
         suppress = false
+        applyTodoSpans(s, edit)
+        updateEditHeight(edit)
         items[idx] = items[idx].copy(text = before)
 
+        val afterParts = if (rest.isEmpty()) listOf("") else rest.split("\n\n")
         var insertAt = idx + 1
         var lastColor = items[idx].color
         val newIds = ArrayList<Long>()
@@ -297,11 +280,9 @@ class NotesController(
         normalizeOrder()
         NoteStore.save(prefs, items)
         renderAll()
-        val focusId = if (newIds.isNotEmpty()) newIds.last() else items.getOrNull(insertAt)?.id
-        if (focusId != null) {
-            val pos = if (newIds.size > 1) (editById[focusId]?.text?.length ?: 0) else 0
-            focusEdit(focusId, pos)
-        }
+        val focusId = newIds.lastOrNull() ?: items.getOrNull(insertAt)?.id ?: return
+        val pos = if (newIds.size > 1) (editById[focusId]?.text?.length ?: 0) else 0
+        focusEdit(focusId, pos)
     }
 
     /** 空白纸开头按退格：并回上一张纸的末尾 */
