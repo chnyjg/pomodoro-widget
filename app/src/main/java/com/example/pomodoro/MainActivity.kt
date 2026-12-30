@@ -495,8 +495,6 @@ class MainActivity : AppCompatActivity() {
             textSize = 18f
             gravity = Gravity.CENTER
             includeFontPadding = false
-            // 「＋」居中在右侧正方形部分（左侧 20dp 是半圆圆头）
-            setPadding(dp(20), 0, 0, 0)
             background = noteItemBg(Color.parseColor("#C8E6C9"))
             setTextColor(0xFF2E7D32.toInt())
             isClickable = true
