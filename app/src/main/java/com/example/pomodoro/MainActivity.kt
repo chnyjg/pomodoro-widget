@@ -269,6 +269,7 @@ class MainActivity : AppCompatActivity() {
         if (::preview.isInitialized) preview.stop()
         previewingRing = false
         saveEmailFields()   // 邮箱/授权码输入即存，下次打开不用重填
+        commitNoteEdit()    // 便签输入即存，离开不需要先点保存
     }
 
     /** 试听响铃：正在响时再点停止；否则响一声（与到点提醒同样的声音与音量通道） */
@@ -419,6 +420,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showTab(index: Int) {
+        // 切走前先把输入框里没点保存的内容写回
+        commitNoteEdit()
         activeTab = index
         val tabViews = listOf(
             findViewById<TextView>(R.id.tab_pomodoro),
@@ -543,6 +546,19 @@ class MainActivity : AppCompatActivity() {
         return id
     }
 
+    /** 把输入框当前内容写回当前便签并落盘；切标签、离页、暂停时调用，避免没点保存就丢 */
+    private fun commitNoteEdit() {
+        if (!::etNote.isInitialized) return
+        val id = editingNoteId
+        if (id == 0L) return
+        val idx = notes.indexOfFirst { it.id == id }
+        if (idx < 0) return
+        val text = etNote.text.toString().trim()
+        if (notes[idx].text == text) return
+        notes[idx] = notes[idx].copy(text = text)
+        NoteStore.save(prefs, notes)
+    }
+
     private fun discardNoteEdit() {
         editingNoteId = 0L
         etNote.setText("")
@@ -552,15 +568,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun selectNote(n: NoteItem) {
         if (n.id == editingNoteId) return
-        editingNoteId = n.id
-        etNote.setText(n.text)
-        etNote.setSelection(n.text.length)
+        commitNoteEdit()
+        val cur = notes.firstOrNull { it.id == n.id } ?: n
+        editingNoteId = cur.id
+        etNote.setText(cur.text)
+        etNote.setSelection(cur.text.length)
         btnNoteDelete.visibility = View.VISIBLE
         renderNotes()
     }
 
     /** 点「＋」在现有标签下方追加一条新彩色标签并选中，立即落盘 */
     private fun startNewNote() {
+        commitNoteEdit()
         val id = nextNoteId()
         notes.add(NoteItem(id, "", System.currentTimeMillis()))
         NoteStore.save(prefs, notes)
