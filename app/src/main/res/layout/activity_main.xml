@@ -379,25 +379,16 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- 标签二：运动 -->
-    <LinearLayout
+    <!-- 标签二：运动（直接嵌入运动记录页） -->
+    <FrameLayout
         android:id="@+id/page_workout"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:orientation="vertical"
-        android:padding="16dp"
         android:visibility="gone">
 
-        <Button
-            android:id="@+id/btn_record_workout"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:text="＋ 记录本组运动"
-            android:textSize="17sp"
-            android:background="#2E7D32"
-            android:textColor="#ffffff" />
-    </LinearLayout>
+        <include layout="@layout/activity_workout_log" />
+    </FrameLayout>
 
     <!-- 标签三：便签（左标题列 / 右内容编辑） -->
     <LinearLayout

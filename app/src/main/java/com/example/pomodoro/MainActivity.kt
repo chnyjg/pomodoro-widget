@@ -47,6 +47,7 @@ class MainActivity : AppCompatActivity() {
     private var notes = mutableListOf<NoteItem>()
     private var editingNoteId = 0L
     private var activeTab = 0
+    private lateinit var workout: WorkoutLogController
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,6 +59,7 @@ class MainActivity : AppCompatActivity() {
 
         initTabs()
         initNotes()
+        workout = buildWorkoutController()
 
         val switchRing = findViewById<Switch>(R.id.switch_ring)
         val switchEdge = findViewById<Switch>(R.id.switch_edge_light)
@@ -135,11 +137,6 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, CalendarActivity::class.java))
         }
 
-        // 运动记录入口（新增/编辑动作在记录页左侧「＋ 新增动作」里）
-        findViewById<Button>(R.id.btn_record_workout).setOnClickListener {
-            startActivity(Intent(this, WorkoutLogActivity::class.java))
-        }
-
         // 邮箱自动备份：保存邮箱/授权码，点按钮立即执行一次（先补回缺失再发送）
         val etEmail = findViewById<EditText>(R.id.et_backup_email)
         val etAuth = findViewById<EditText>(R.id.et_backup_auth)
@@ -195,6 +192,7 @@ class MainActivity : AppCompatActivity() {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (res.merged) {
                     reloadSettingsFromPrefs()   // 补回了数据：刷新界面并把内存值对齐，避免保存时用旧值覆盖
+                    if (activeTab == 1) workout = buildWorkoutController()
                     if (activeTab == 2) { notes = NoteStore.load(prefs); renderNotes() }
                 }
             }
@@ -308,6 +306,7 @@ class MainActivity : AppCompatActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_OVERLAY) refreshButton()
+        if (requestCode == WorkoutLogController.REQ_EXERCISE) workout.onExerciseConfigResult()
     }
 
     override fun onRequestPermissionsResult(
@@ -351,6 +350,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
+    private fun buildWorkoutController() = WorkoutLogController(
+        this, findViewById(R.id.page_workout), prefs, TimerService.todayStr(), embedded = true
+    )
+
     private fun initTabs() {
         activeTab = prefs.getInt("activeTab", 0).coerceIn(0, 2)
         val tabViews = listOf(
@@ -381,6 +384,7 @@ class MainActivity : AppCompatActivity() {
             pageViews[i].visibility = if (sel) View.VISIBLE else View.GONE
         }
         prefs.edit().putInt("activeTab", index).apply()
+        if (index == 1 && workout.date != TimerService.todayStr()) workout = buildWorkoutController()
         if (index == 2) {
             notes = NoteStore.load(prefs)
             if (editingNoteId != 0L && notes.none { it.id == editingNoteId }) {

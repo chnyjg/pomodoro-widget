@@ -1,0 +1,522 @@
+package com.example.pomodoro
+
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.graphics.drawable.GradientDrawable
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import kotlin.math.roundToInt
+
+/**
+ * 记录一组运动的共用控制器：左侧动作标签，点选后右侧输入本次量，实时显示今日累计。
+ * 由 WorkoutLogActivity（木鱼/日历等外部入口）与 MainActivity 的「运动」标签共用。
+ */
+class WorkoutLogController(
+    private val activity: AppCompatActivity,
+    private val root: View,
+    private val prefs: SharedPreferences,
+    val date: String,
+    private val embedded: Boolean = false
+) {
+    companion object {
+        const val REQ_EXERCISE = 102
+        private const val MAX_VALUE = 999   // 个数类单组上限
+        private const val MAX_MINUTE = 99   // 时间类分钟上限
+        private const val SEC_INDEX_MAX = 11 // 0~55 秒，5 秒一档共 12 档
+
+        // 本次点选过的动作按点选顺序上不同底色（前两个：淡红 / 淡绿），未点选保持白色
+        private val PICK_COLORS = intArrayOf(
+            0xFFFFD9D9.toInt(), // 淡红
+            0xFFD9F2D9.toInt(), // 淡绿
+            0xFFFFE8C8.toInt(), // 淡橙
+            0xFFD6E8FF.toInt(), // 淡蓝
+            0xFFEEDBFF.toInt()  // 淡紫
+        )
+    }
+
+    private val ctx: Context = activity
+    private lateinit var wheelSingle: WheelPicker
+    private lateinit var wheelMinute: WheelPicker
+    private lateinit var wheelSecond: WheelPicker
+    private lateinit var wheelContainer: LinearLayout
+    private lateinit var detailScroll: ScrollView
+    private lateinit var detailList: LinearLayout
+    private lateinit var tvActiveName: TextView
+    private lateinit var tvActiveCum: TextView
+    private lateinit var tagList: LinearLayout
+
+    private val values = LinkedHashMap<String, Float>()      // 动作名 -> 本次值（个/总秒数/分钟数）
+    private val units = LinkedHashMap<String, String>()      // 动作名 -> 单位
+    private val weights = HashMap<String, Int>()             // 动作名 -> 负重kg（0 为自重）
+    private val baseTotals = HashMap<String, Float>()        // 动作名 -> 今日已记录合计
+    private val tagViews = HashMap<String, TextView>()       // 动作名 -> 标签视图
+    private val pinnedOrder = ArrayList<String>()             // 已固定排位的动作
+    private val pickedOrder = ArrayList<String>()             // 本次点选过的动作，按点选先后排序（用于染色）
+    private var activeName = ""
+    private var detailMode = false                            // true：右侧显示该动作今日每组明细，false：显示滚轮输入
+
+    init { setup() }
+
+    private fun isTimeUnit(unit: String) = unit == "秒" || unit == "分钟"
+
+    fun setup() {
+        if (embedded) {
+            root.findViewById<View>(R.id.tv_title).visibility = View.GONE
+            root.findViewById<View>(R.id.btn_back).visibility = View.GONE
+            val saveBtn = root.findViewById<Button>(R.id.btn_save_group)
+            (saveBtn.layoutParams as LinearLayout.LayoutParams).marginStart = 0
+        } else {
+            root.findViewById<TextView>(R.id.tv_title).text =
+                if (date == TimerService.todayStr()) "记录本组运动" else "补录运动"
+        }
+
+        val exercises = WorkoutStore.loadExercises(prefs)
+        // 今天已记录的动作排到最前（按当天第一次记录的时间先后），其余动作保持原顺序
+        val recordedToday = ArrayList<String>()
+        for (g in WorkoutStore.groupsOn(prefs, date)) {
+            for (it in g.items) {
+                if (it.value > 0f && !recordedToday.contains(it.name) &&
+                    exercises.any { e -> e.name == it.name }) {
+                    recordedToday.add(it.name)
+                }
+            }
+        }
+        val ordered = ArrayList<WorkoutStore.Exercise>()
+        for (n in recordedToday) exercises.firstOrNull { it.name == n }?.let { ordered.add(it) }
+        for (e in exercises) if (!recordedToday.contains(e.name)) ordered.add(e)
+        // 今天已记录的动作视为已固定排位，之后点选的新动作排到它们后面，不会把已记录项挤走
+        pinnedOrder.addAll(recordedToday)
+        tagList = root.findViewById(R.id.tag_list)
+        val btnSave = root.findViewById<Button>(R.id.btn_save_group)
+        wheelContainer = root.findViewById(R.id.wheel_container)
+        detailScroll = root.findViewById(R.id.detail_scroll)
+        detailList = root.findViewById(R.id.detail_list)
+        tvActiveName = root.findViewById(R.id.tv_active_name)
+        tvActiveCum = root.findViewById(R.id.tv_active_cum)
+
+        if (exercises.isEmpty()) {
+            root.findViewById<View>(R.id.wheel_area).visibility = View.GONE
+            btnSave.text = "去添加动作"
+            btnSave.setOnClickListener { openExerciseConfig() }
+            return
+        }
+
+        baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
+        // 预填上次每个动作做的量（单位一致才采用），不用每次都从 0 开始滑
+        val lastItems = WorkoutStore.lastItems(prefs)
+        for (e in exercises) {
+            val prev = lastItems[e.name]
+            values[e.name] = if (prev != null && prev.unit == e.unit) prev.value else 0f
+            units[e.name] = e.unit
+            weights[e.name] = e.weight
+        }
+
+        // 滚轮：个数单列 / 时间分+秒两列
+        wheelSingle = WheelPicker(ctx).apply {
+            minValue = 0; maxValue = MAX_VALUE
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+        }
+        wheelMinute = WheelPicker(ctx).apply {
+            minValue = 0; maxValue = MAX_MINUTE; unit = "分"
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                .apply { marginEnd = (4 * ctx.resources.displayMetrics.density).toInt() }
+        }
+        wheelSecond = WheelPicker(ctx).apply {
+            minValue = 0; maxValue = SEC_INDEX_MAX; step = 5; unit = "秒"
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+        }
+        wheelContainer.addView(wheelSingle)
+        wheelContainer.addView(wheelMinute)
+        wheelContainer.addView(wheelSecond)
+
+        wheelSingle.onValueChanged = { idx ->
+            val name = activeName
+            if (name.isNotEmpty() && !isTimeUnit(units[name] ?: "")) {
+                values[name] = idx.toFloat()
+                refreshAllTags()
+                refreshWheelHeader()
+            }
+        }
+        val onTimeChanged: (Int) -> Unit = {
+            val name = activeName
+            if (name.isNotEmpty() && isTimeUnit(units[name] ?: "")) {
+                val totalSec = wheelMinute.value * 60 + wheelSecond.value * 5
+                values[name] = if (units[name] == "秒") totalSec.toFloat() else totalSec / 60f
+                refreshAllTags()
+                refreshWheelHeader()
+            }
+        }
+        wheelMinute.onValueChanged = onTimeChanged
+        wheelSecond.onValueChanged = onTimeChanged
+
+        buildTags(ordered)
+        select(ordered.first().name, userPick = false)
+        btnSave.setOnClickListener { save() }
+    }
+
+    private fun openExerciseConfig() {
+        activity.startActivityForResult(Intent(activity, ExerciseConfigActivity::class.java), REQ_EXERCISE)
+    }
+
+    /** 从动作设置页返回：把新增动作补进本次数据与标签，保留已填的值 */
+    fun onExerciseConfigResult() {
+        if (WorkoutStore.loadExercises(prefs).isEmpty()) return
+        if (tagViews.isEmpty()) setup() else reloadAfterConfig()
+    }
+
+    /** 构建左侧动作标签（今天已记录的在前），末尾加「＋ 新增动作」入口 */
+    private fun buildTags(ordered: List<WorkoutStore.Exercise>) {
+        tagList.removeAllViews()
+        tagViews.clear()
+        for (e in ordered) {
+            val tag = TextView(ctx).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(12, 10, 12, 10)
+                textSize = 14f
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = 8 }
+                setOnClickListener { onTagClick(e.name) }
+            }
+            tagViews[e.name] = tag
+            tagList.addView(tag)
+        }
+        // 末尾加号：进入动作设置页新增项目
+        val addBtn = TextView(ctx).apply {
+            gravity = Gravity.CENTER
+            setPadding(12, 12, 12, 12)
+            text = "＋ 新增动作"
+            textSize = 14f
+            setTextColor(0xFF2E7D32.toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = 8 }
+            background = GradientDrawable().apply {
+                setColor(0xFFF1F8E9.toInt())
+                setStroke(2, 0xFFA5D6A7.toInt())
+                cornerRadius = 10f
+            }
+            setOnClickListener { openExerciseConfig() }
+        }
+        tagList.addView(addBtn)
+    }
+
+    /** 从动作设置页返回：把新增动作补进本次数据与标签，保留已填的值 */
+    private fun reloadAfterConfig() {
+        val fresh = WorkoutStore.loadExercises(prefs)
+        if (fresh.isEmpty()) return
+        val lastItems = WorkoutStore.lastItems(prefs)
+        for (e in fresh) {
+            if (!values.containsKey(e.name)) {
+                val prev = lastItems[e.name]
+                values[e.name] = if (prev != null && prev.unit == e.unit) prev.value else 0f
+            }
+            units[e.name] = e.unit
+            weights[e.name] = e.weight
+        }
+        baseTotals.clear()
+        baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
+        val recordedToday = ArrayList<String>()
+        for (g in WorkoutStore.groupsOn(prefs, date)) {
+            for (it in g.items) {
+                if (it.value > 0f && !recordedToday.contains(it.name) &&
+                    fresh.any { e -> e.name == it.name }) {
+                    recordedToday.add(it.name)
+                }
+            }
+        }
+        val ordered = ArrayList<WorkoutStore.Exercise>()
+        for (n in recordedToday) fresh.firstOrNull { it.name == n }?.let { ordered.add(it) }
+        for (e in fresh) if (!recordedToday.contains(e.name)) ordered.add(e)
+        buildTags(ordered)
+        if (activeName.isEmpty() || !fresh.any { it.name == activeName }) {
+            select(ordered.first().name, userPick = false)
+        } else {
+            refreshAllTags()
+            refreshWheelHeader()
+        }
+    }
+
+    /** 点击动作标签：点别的动作切到该动作的滚轮输入；再点一次当前动作，在「输入 / 今日每组明细」之间切换 */
+    private fun onTagClick(name: String) {
+        if (name == activeName) {
+            if (detailMode) select(name, userPick = false) else showDetail()
+        } else {
+            select(name)
+        }
+    }
+
+    private fun select(name: String, userPick: Boolean = true) {
+        pinTag(name)
+        if (userPick && !pickedOrder.contains(name)) pickedOrder.add(name)
+        activeName = name
+        detailMode = false
+        detailScroll.visibility = View.GONE
+        wheelContainer.visibility = View.VISIBLE
+        val unit = units[name] ?: ""
+        val isTime = isTimeUnit(unit)
+        wheelSingle.visibility = if (isTime) View.GONE else View.VISIBLE
+        wheelMinute.visibility = if (isTime) View.VISIBLE else View.GONE
+        wheelSecond.visibility = if (isTime) View.VISIBLE else View.GONE
+
+        val v = values[name] ?: 0f
+        if (isTime) {
+            val totalSec = if (unit == "秒") v.roundToInt() else (v * 60f).roundToInt()
+            var m = totalSec / 60
+            var secIdx = ((totalSec % 60) / 5.0).roundToInt()
+            if (secIdx > SEC_INDEX_MAX) { secIdx = 0; m += 1 }
+            wheelMinute.setValue(m.coerceIn(0, MAX_MINUTE))
+            wheelSecond.setValue(secIdx.coerceIn(0, SEC_INDEX_MAX))
+        } else {
+            wheelSingle.unit = unit
+            wheelSingle.setValue(v.roundToInt().coerceIn(0, MAX_VALUE))
+        }
+        refreshAllTags()
+        refreshWheelHeader()
+    }
+
+    private fun showDetail() {
+        detailMode = true
+        wheelContainer.visibility = View.GONE
+        detailScroll.visibility = View.VISIBLE
+        refreshDetail()
+    }
+
+    private fun refreshDetail() {
+        detailList.removeAllViews()
+        val name = activeName
+        val unit = units[name] ?: ""
+        val dp = ctx.resources.displayMetrics.density
+        tvActiveName.text = "${label(name)} · 今日明细"
+
+        val groups = WorkoutStore.groupsOn(prefs, date)
+        var idx = 0
+        var total = 0f
+        for (g in groups) {
+            val item = g.items.firstOrNull { it.name == name } ?: continue
+            idx++
+            total += item.value
+            val row = buildDetailRow(
+                title = "第 $idx 组",
+                value = if (item.weight > 0) "${item.weight}kg · ${WorkoutStore.fmtValue(item.value)} ${item.unit}"
+                        else "${WorkoutStore.fmtValue(item.value)} ${item.unit}",
+                time = g.time,
+                dp = dp
+            )
+            row.setOnClickListener { editGroupValue(g, item) }
+            detailList.addView(row)
+        }
+
+        if (idx > 0) {
+            val tvSum = TextView(ctx).apply {
+                text = "共 $idx 组 · 合计 ${WorkoutStore.fmtValue(total)} $unit"
+                textSize = 13f
+                setTextColor(0xFF2E7D32.toInt())
+                gravity = Gravity.CENTER
+                setPadding(0, (dp * 8).toInt(), 0, 0)
+            }
+            detailList.addView(tvSum)
+        }
+
+        tvActiveCum.text = "今日已记 ${WorkoutStore.fmtValue(total)} $unit · 共 $idx 组"
+    }
+
+    private fun editGroupValue(group: WorkoutStore.WorkoutGroup, item: WorkoutStore.WorkoutItem) {
+        val dp = ctx.resources.displayMetrics.density
+        val isTime = isTimeUnit(item.unit)
+        val edit = EditText(ctx).apply {
+            inputType = if (isTime) InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                        else InputType.TYPE_CLASS_NUMBER
+            setText(WorkoutStore.fmtValue(item.value))
+            setSelection(text.length)
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setPadding(0, (dp * 8).toInt(), 0, (dp * 8).toInt())
+        }
+        val box = FrameLayout(ctx).apply {
+            setPadding((dp * 24).toInt(), (dp * 4).toInt(), (dp * 24).toInt(), 0)
+            addView(edit, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        }
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle("修改第 ${group.time} 这一组 · ${item.name}")
+            .setView(box)
+            .setNeutralButton("删除", null)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("保存", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).apply {
+                setTextColor(0xFFD32F2F.toInt())
+                setOnClickListener { confirmRemoveGroupItem(group, item, dialog) }
+            }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val v = edit.text.toString().trim().toFloatOrNull()
+                if (v == null || v <= 0f) return@setOnClickListener
+                if (WorkoutStore.updateItemValue(prefs, group.id, item.name, v)) {
+                    baseTotals.clear()
+                    baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
+                    refreshAllTags()
+                    refreshDetail()
+                }
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun confirmRemoveGroupItem(
+        group: WorkoutStore.WorkoutGroup,
+        item: WorkoutStore.WorkoutItem,
+        editDialog: AlertDialog
+    ) {
+        AlertDialog.Builder(activity)
+            .setTitle("删除这一组？")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("删除") { _, _ ->
+                if (WorkoutStore.removeItemFromGroup(prefs, group.id, item.name)) {
+                    baseTotals.clear()
+                    baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
+                    refreshAllTags()
+                    refreshDetail()
+                }
+                editDialog.dismiss()
+            }
+            .show()
+    }
+
+    private fun buildDetailRow(title: String, value: String, time: String, dp: Float): View {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding((dp * 10).toInt(), (dp * 10).toInt(), (dp * 10).toInt(), (dp * 10).toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (dp * 6).toInt() }
+            background = GradientDrawable().apply {
+                setColor(0xFFF5F7F5.toInt())
+                cornerRadius = dp * 8
+            }
+        }
+        val left = TextView(ctx).apply {
+            text = title
+            textSize = 15f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(0xFF333333.toInt())
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val right = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.END
+        }
+        val tvValue = TextView(ctx).apply {
+            text = value
+            textSize = 16f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(0xFF1B5E20.toInt())
+            gravity = Gravity.END
+        }
+        val tvTime = TextView(ctx).apply {
+            text = time
+            textSize = 11f
+            setTextColor(0xFF999999.toInt())
+            gravity = Gravity.END
+        }
+        right.addView(tvValue)
+        if (time.isNotEmpty()) right.addView(tvTime)
+        row.addView(left)
+        row.addView(right)
+        return row
+    }
+
+    private fun pinTag(name: String) {
+        val tag = tagViews[name] ?: return
+        if (pinnedOrder.contains(name)) return
+        val target = pinnedOrder.size
+        val curIdx = tagList.indexOfChild(tag)
+        if (curIdx != target) {
+            val lp = tag.layoutParams
+            tagList.removeView(tag)
+            tagList.addView(tag, target, lp)
+            WorkoutStore.pinExerciseAt(prefs, name, target)
+        }
+        pinnedOrder.add(name)
+    }
+
+    private fun label(name: String): String {
+        val unit = units[name] ?: ""
+        val w = weights[name] ?: 0
+        return if (w > 0) "$name ${w}kg（$unit）" else "$name（$unit）"
+    }
+
+    private fun hasRecord(name: String): Boolean =
+        (baseTotals[name] ?: 0f) > 0f ||
+            (pickedOrder.contains(name) && (values[name] ?: 0f) > 0f)
+
+    private fun coloredOrder(): List<String> {
+        val res = ArrayList<String>()
+        for (n in pickedOrder) if (hasRecord(n)) res.add(n)
+        for (n in tagViews.keys) if (hasRecord(n) && !res.contains(n)) res.add(n)
+        return res
+    }
+
+    private fun refreshTag(name: String) {
+        val tag = tagViews[name] ?: return
+        val cur = values[name] ?: 0f
+        val saved = baseTotals[name] ?: 0f
+        val selected = name == activeName
+        tag.text = "${label(name)}\n本次 ${WorkoutStore.fmtValue(cur)} · 今日已记 ${WorkoutStore.fmtValue(saved)}"
+        val idx = if (hasRecord(name)) coloredOrder().indexOf(name) else -1
+        val bgColor = if (idx >= 0) PICK_COLORS[idx % PICK_COLORS.size] else 0xFFFFFFFF.toInt()
+        tag.background = tagBg(selected, bgColor)
+        tag.setTextColor(if (selected) 0xFF1B5E20.toInt() else 0xFF333333.toInt())
+    }
+
+    private fun refreshAllTags() {
+        for (key in tagViews.keys) refreshTag(key)
+    }
+
+    private fun refreshWheelHeader() {
+        if (detailMode) return
+        val unit = units[activeName] ?: ""
+        val cur = values[activeName] ?: 0f
+        val saved = baseTotals[activeName] ?: 0f
+        tvActiveName.text = label(activeName)
+        tvActiveCum.text = if (cur > 0f)
+            "今日已记 ${WorkoutStore.fmtValue(saved)} $unit · 保存后 ${WorkoutStore.fmtValue(saved + cur)} $unit"
+        else "今日已记 ${WorkoutStore.fmtValue(saved)} $unit"
+    }
+
+    private fun tagBg(selected: Boolean, bgColor: Int) = GradientDrawable().apply {
+        setColor(bgColor)
+        setStroke(if (selected) 3 else 2, if (selected) 0xFF4CAF50.toInt() else 0xFFE0E0E0.toInt())
+        cornerRadius = 10f
+    }
+
+    private fun save() {
+        val items = mutableListOf<WorkoutStore.WorkoutItem>()
+        for (name in pickedOrder) {
+            val v = values[name] ?: 0f
+            if (v > 0f) items.add(WorkoutStore.WorkoutItem(name, units[name] ?: "", v, weights[name] ?: 0))
+        }
+        WorkoutStore.addGroup(prefs, date, WorkoutStore.nowTime(), items)
+        baseTotals.clear()
+        baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
+        for (name in pickedOrder) values[name] = 0f
+        pickedOrder.clear()
+        select(activeName, userPick = false)
+    }
+}
