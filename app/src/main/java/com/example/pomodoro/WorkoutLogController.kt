@@ -178,6 +178,8 @@ class WorkoutLogController(
     private fun buildTags(ordered: List<WorkoutStore.Exercise>) {
         tagList.removeAllViews()
         tagViews.clear()
+        // 统一固定高度（容纳两行：动作名 + 本次/今日已记），做没做过的标签方框一样大
+        val tagHeight = (60 * ctx.resources.displayMetrics.density).toInt()
         for (e in ordered) {
             val tag = TextView(ctx).apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -185,7 +187,7 @@ class WorkoutLogController(
                 textSize = 14f
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
+                    tagHeight
                 ).apply { bottomMargin = 8 }
                 setOnClickListener { onTagClick(e.name) }
             }
@@ -201,7 +203,7 @@ class WorkoutLogController(
             setTextColor(0xFF2E7D32.toInt())
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                tagHeight
             ).apply { bottomMargin = 8 }
             background = GradientDrawable().apply {
                 setColor(0xFFF1F8E9.toInt())
@@ -475,8 +477,12 @@ class WorkoutLogController(
 
     private fun refreshTag(name: String) {
         val tag = tagViews[name] ?: return
+        val cur = values[name] ?: 0f
+        val saved = baseTotals[name] ?: 0f
         val selected = name == activeName
-        tag.text = label(name)
+        tag.text = if (saved > 0f)
+            "${label(name)}\n本次 ${WorkoutStore.fmtValue(cur)} · 今日已记 ${WorkoutStore.fmtValue(saved)}"
+        else label(name)
         val idx = if (hasRecord(name)) coloredOrder().indexOf(name) else -1
         val bgColor = if (idx >= 0) PICK_COLORS[idx % PICK_COLORS.size] else 0xFFFFFFFF.toInt()
         tag.background = tagBg(selected, bgColor)
