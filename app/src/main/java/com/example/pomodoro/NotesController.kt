@@ -3,6 +3,7 @@ package com.example.pomodoro
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.text.Editable
 import android.text.InputType
@@ -531,7 +532,10 @@ class NotesController(
     }
 
     private fun hideDeleteButton() {
-        deleteBtn?.visibility = View.GONE
+        deleteBtn?.let {
+            it.visibility = View.GONE
+            it.clipBounds = null
+        }
     }
 
     private fun positionDeleteButton(card: FrameLayout) {
@@ -546,13 +550,21 @@ class NotesController(
         root.getLocationInWindow(rootLoc)
         val bw = dp(60)
         val bh = dp(40)
-        val x = (cardLoc[0] - rootLoc[0] + card.width - bw - dp(8)).coerceAtLeast(0)
+        val x = (cardLoc[0] - rootLoc[0] + card.width - deleteCutMax()).coerceAtLeast(0)
         val y = (cardLoc[1] - rootLoc[1] + (card.height - bh) / 2).coerceAtLeast(0)
         val lp = btn.layoutParams as FrameLayout.LayoutParams
-        if (lp.leftMargin == x && lp.topMargin == y) return
-        lp.leftMargin = x
-        lp.topMargin = y
-        btn.layoutParams = lp
+        if (lp.leftMargin != x || lp.topMargin != y) {
+            lp.leftMargin = x
+            lp.topMargin = y
+            btn.layoutParams = lp
+        }
+        // 删除键藏在卷纸便签下面：被卷起的纸盖住的部分裁掉，随卷起逐渐露出
+        val vw = (card as? NoteCardView)?.visibleWidth ?: -1f
+        val cut = if (vw >= 0f) card.width - vw else 0f
+        val visibleRight = card.width - cut          // 可见纸右边缘（卡片坐标）
+        val btnLeft = card.width - deleteCutMax()    // 按钮左边缘：卷到头时刚好贴着卷筒右缘
+        val clipLeft = (visibleRight - btnLeft).coerceIn(0f, bw.toFloat())
+        btn.clipBounds = Rect(clipLeft.toInt(), 0, bw, bh)
     }
 
     private fun finishDrag() {
