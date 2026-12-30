@@ -62,6 +62,7 @@ class MainActivity : AppCompatActivity() {
     private var editingNoteId = 0L
     private var activeTab = 0
     private lateinit var workout: WorkoutLogController
+    private lateinit var calendar: CalendarController
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,6 +75,7 @@ class MainActivity : AppCompatActivity() {
         initTabs()
         initNotes()
         workout = buildWorkoutController()
+        calendar = CalendarController(this, findViewById(R.id.page_calendar))
 
         val switchRing = findViewById<Switch>(R.id.switch_ring)
         val switchEdge = findViewById<Switch>(R.id.switch_edge_light)
@@ -146,10 +148,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btn_today_plus).setOnClickListener {
             if (todayCount < 99) { todayCount++; tvToday.text = todayCount.toString(); syncToday() }
         }
-        // 点“今日已完成”整行进入日历查看历史
-        findViewById<View>(R.id.row_today).setOnClickListener {
-            startActivity(Intent(this, CalendarActivity::class.java))
-        }
+        // 日历入口已移到顶部「日历」标签页，这一行不再点击跳转
 
         // 动效设置平时折叠隐藏，点标题行展开/收起（一次设置即可）
         val effectsPanel = findViewById<View>(R.id.effects_panel)
@@ -408,13 +407,34 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun initTabs() {
-        activeTab = prefs.getInt("activeTab", 0).coerceIn(0, 2)
+        activeTab = prefs.getInt("activeTab", 0).coerceIn(0, 3)
         val tabViews = listOf(
             findViewById<TextView>(R.id.tab_pomodoro),
             findViewById<TextView>(R.id.tab_workout),
-            findViewById<TextView>(R.id.tab_notes)
+            findViewById<TextView>(R.id.tab_notes),
+            findViewById<TextView>(R.id.tab_calendar)
         )
-        tabViews.forEachIndexed { idx, tv -> tv.setOnClickListener { showTab(idx) } }
+        tabViews.forEachIndexed { idx, tv ->
+            tv.setOnClickListener { showTab(idx) }
+            // 手指在标签栏上滑动：滑到哪个标签就切到哪个标签
+            tv.setOnTouchListener { _, ev ->
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
+                        val x = ev.rawX
+                        for (i in tabViews.indices) {
+                            val loc = IntArray(2)
+                            tabViews[i].getLocationOnScreen(loc)
+                            if (x >= loc[0] && x < loc[0] + tabViews[i].width) {
+                                if (i != activeTab) showTab(i)
+                                break
+                            }
+                        }
+                        true
+                    }
+                    else -> false
+                }
+            }
+        }
     }
 
     private fun showTab(index: Int) {
@@ -424,12 +444,14 @@ class MainActivity : AppCompatActivity() {
         val tabViews = listOf(
             findViewById<TextView>(R.id.tab_pomodoro),
             findViewById<TextView>(R.id.tab_workout),
-            findViewById<TextView>(R.id.tab_notes)
+            findViewById<TextView>(R.id.tab_notes),
+            findViewById<TextView>(R.id.tab_calendar)
         )
         val pageViews = listOf(
             findViewById<View>(R.id.page_pomodoro),
             findViewById<View>(R.id.page_workout),
-            findViewById<View>(R.id.page_notes)
+            findViewById<View>(R.id.page_notes),
+            findViewById<View>(R.id.page_calendar)
         )
         for (i in tabViews.indices) {
             val sel = i == index
@@ -441,6 +463,7 @@ class MainActivity : AppCompatActivity() {
         prefs.edit().putInt("activeTab", index).apply()
         armedDeleteId = 0L
         if (index == 1 && workout.date != TimerService.todayStr()) workout = buildWorkoutController()
+        if (index == 3 && ::calendar.isInitialized) calendar.refresh()
         if (index == 2) {
             val oldEdit = editingNoteId
             notes = NoteStore.load(prefs)

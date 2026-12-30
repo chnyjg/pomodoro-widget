@@ -7,6 +7,7 @@
 
     <!-- 顶部标签栏：底色与状态栏深灰同色，浅色标签的上圆角才看得出来 -->
     <LinearLayout
+        android:id="@+id/tab_bar"
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:orientation="horizontal"
@@ -52,6 +53,22 @@
             android:layout_weight="1"
             android:gravity="center"
             android:text="便签"
+            android:textSize="16sp"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:background="#5A5A5E" />
+
+        <TextView
+            android:id="@+id/tab_calendar"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="日历"
             android:textSize="16sp"
             android:clickable="true"
             android:focusable="true" />
@@ -500,5 +517,16 @@
                 android:textSize="16sp" />
         </com.example.pomodoro.NotesRowLayout>
     </LinearLayout>
+
+    <!-- 标签四：日历（原番茄设置页入口移到这里） -->
+    <FrameLayout
+        android:id="@+id/page_calendar"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone">
+
+        <include layout="@layout/activity_calendar" />
+    </FrameLayout>
 
 </LinearLayout>
