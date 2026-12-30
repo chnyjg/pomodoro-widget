@@ -475,8 +475,12 @@ class MainActivity : AppCompatActivity() {
         return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
     }
 
-    /** 所有标签同一形状：左侧半圆圆头、右侧正方形贴着输入区，不写字 */
-    private fun noteItemBg(color: Int) = NoteTagDrawable(color)
+    /** 所有标签同一形状：左侧半圆圆头、右侧正方形贴着输入区，不写字；外圈勾深一档细边 */
+    private fun noteItemBg(color: Int) = NoteTagDrawable(
+        color,
+        borderColor = dimColor(color, 0.80f),
+        strokeWidth = dp(1).toFloat()
+    )
 
     /** 输入区背景：左两角直角（贴标签）、右两角 8dp 圆角 */
     private fun noteEditorBg(color: Int) = GradientDrawable().apply {

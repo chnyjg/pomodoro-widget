@@ -10,12 +10,22 @@ import android.graphics.drawable.Drawable
 
 /**
  * 便签左侧标签背景：左边一个半圆（直径 = 高度），右边半个正方形（高 = 高度，宽 = 高度/2）。
- * 整体外接正方形边长为高度，方形直边贴着右侧输入区。
+ * 用一条连续闭合路径绘制（圆弧接直线，无叠加接缝），外圈再勾一道深一档的细描边，边缘更光滑清晰。
  */
-class NoteTagDrawable(color: Int) : Drawable() {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+class NoteTagDrawable(
+    color: Int,
+    private val borderColor: Int = color,
+    private val strokeWidth: Float = 0f
+) : Drawable() {
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
         style = Paint.Style.FILL
+    }
+    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = borderColor
+        style = Paint.Style.STROKE
+        strokeWidth = this@NoteTagDrawable.strokeWidth
+        strokeJoin = Paint.Join.ROUND
     }
     private val path = Path()
     private val rect = RectF()
@@ -24,24 +34,37 @@ class NoteTagDrawable(color: Int) : Drawable() {
         val b = bounds
         val h = b.height().toFloat()
         if (h <= 0f) return
-        val r = h / 2f       // 半圆半径，直径 = 正方形边长 h
+        val half = strokeWidth / 2f
+        val l = b.left + half
+        val t = b.top + half
+        val rgt = b.right - half
+        val btm = b.bottom - half
+        val r = (btm - t) / 2f          // 半圆半径，直径 = 正方形边长
+        val cx = l + r                  // 半圆直径所在竖线
+
         path.reset()
-        // 左半圆：圆心 (left + r, mid)，画左半弧（顶部→左侧→底部）
-        rect.set(b.left.toFloat(), b.top.toFloat(), b.left + h, b.bottom.toFloat())
-        path.addArc(rect, 90f, 180f)
-        // 右半个正方形：宽 r、高 h，贴右半
-        rect.set(b.left + r, b.top.toFloat(), b.left + h, b.bottom.toFloat())
-        path.addRoundRect(rect, 4f, 4f, Path.Direction.CW)
-        canvas.drawPath(path, paint)
+        // 单一闭合轮廓：上边 → 右边 → 下边 → 左半圆弧回到起点
+        path.moveTo(cx, t)
+        path.lineTo(rgt, t)
+        path.lineTo(rgt, btm)
+        path.lineTo(cx, btm)
+        rect.set(l, t, l + 2 * r, btm)
+        path.arcTo(rect, 90f, 180f, false)
+        path.close()
+
+        canvas.drawPath(path, fillPaint)
+        if (strokeWidth > 0f) canvas.drawPath(path, strokePaint)
     }
 
     override fun setAlpha(alpha: Int) {
-        paint.alpha = alpha
+        fillPaint.alpha = alpha
+        strokePaint.alpha = alpha
         invalidateSelf()
     }
 
     override fun setColorFilter(colorFilter: ColorFilter?) {
-        paint.colorFilter = colorFilter
+        fillPaint.colorFilter = colorFilter
+        strokePaint.colorFilter = colorFilter
         invalidateSelf()
     }
 
