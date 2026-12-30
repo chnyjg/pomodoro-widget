@@ -541,20 +541,90 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** 点击复选框：未完成 → @# 完成；完成 → @ 未完成 */
+    /** 点击复选框：未完成 → @# 完成；完成 → @ 未完成；已完成整行滑到底部并按完成先后归位 */
     private fun toggleTodo(span: ImageSpan) {
         val text = etNote.text
         val s = text.getSpanStart(span)
         val e = text.getSpanEnd(span)
         if (s < 0 || e <= s) return
-        val sel = etNote.selectionStart.coerceAtLeast(0)
-        val done = (e - s) >= 2
-        val replacement = if (done) "@" else "@#"
-        val delta = replacement.length - (e - s)
+        val wasDone = (e - s) >= 2
+        val replacement = if (wasDone) "@" else "@#"
+        val str = text.toString()
+        var lineEnd = str.indexOf('\n', e)
+        if (lineEnd < 0) lineEnd = str.length
+        val nextAt = str.indexOf('@', e)
+        val taskEnd = if (nextAt in 0 until lineEnd) nextAt else lineEnd
+        val task = str.substring(e, taskEnd).trim()
         text.replace(s, e, replacement)
-        val newSel = (if (sel > e) sel + delta else sel).coerceIn(0, text.length)
-        etNote.setSelection(newSel)
+        // 记录完成先后：越早完成在列表越前，越晚完成越靠后
+        val order = loadDoneOrder()
+        order.remove(task)
+        if (!wasDone && task.isNotEmpty()) order.add(task)
+        saveDoneOrder(order)
         applyTodoSpans(text)
+        commitNoteEdit()
+        reorderTodoLines()
+        // 光标放回刚操作的这条任务行末
+        val newStr = etNote.text.toString()
+        var pos = 0
+        for (line in newStr.split("\n")) {
+            val body = line.trimStart().removePrefix("@#").removePrefix("@").trim()
+            if (task.isNotEmpty() && body == task) {
+                etNote.setSelection((pos + line.length).coerceIn(0, newStr.length))
+                break
+            }
+            pos += line.length + 1
+        }
+    }
+
+    /** 已完成顺序表（按完成先后排列的任务文字），存 SharedPreferences */
+    private fun loadDoneOrder(): MutableList<String> {
+        val out = mutableListOf<String>()
+        try {
+            val arr = org.json.JSONArray(prefs.getString("noteTodoDoneOrder", "[]") ?: "[]")
+            for (i in 0 until arr.length()) {
+                val t = arr.optString(i)
+                if (t.isNotEmpty()) out.add(t)
+            }
+        } catch (_: Exception) {
+        }
+        return out
+    }
+
+    private fun saveDoneOrder(list: List<String>) {
+        val arr = org.json.JSONArray()
+        list.forEach { arr.put(it) }
+        prefs.edit().putString("noteTodoDoneOrder", arr.toString()).apply()
+    }
+
+    /**
+     * 已完成的任务整行滑到文本最底部；已完成区里越晚完成的越靠上、越早完成的越靠下；
+     * 未完成行与普通文本保持原顺序留在上部。
+     */
+    private fun reorderTodoLines() {
+        val raw = etNote.text.toString()
+        if (raw.isEmpty()) return
+        val trailingNl = raw.endsWith("\n")
+        val body = if (trailingNl) raw.dropLast(1) else raw
+        val lines = body.split("\n")
+        val order = loadDoneOrder()
+        val top = mutableListOf<String>()
+        val done = mutableListOf<Pair<String, Int>>()
+        for (line in lines) {
+            val t = line.trimStart()
+            if (t.startsWith("@#")) {
+                val task = t.substring(2).trim()
+                // 无完成记录（手动敲 @# 或旧数据）记 -1，视为最早完成排最下
+                done.add(line to order.indexOf(task))
+            } else {
+                top.add(line)
+            }
+        }
+        if (done.isEmpty()) return
+        // 稳定降序：越晚完成 rank 越大越靠上；同 rank 保持原相对顺序
+        val sortedDone = done.sortedByDescending { it.second }.map { it.first }
+        val newText = (top + sortedDone).joinToString("\n") + if (trailingNl) "\n" else ""
+        if (newText != raw) etNote.setText(newText)
     }
 
     /** 颜色压暗一级，用于未选中标签 */
