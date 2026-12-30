@@ -479,7 +479,9 @@ class NotesController(
     /** 从卡片右侧裁掉 cut 像素：卡片自绘圆角矩形，左右两端都保持圆角，文字位置不变（左侧内边距不变） */
     private fun applyDeleteClip(card: FrameLayout, cut: Float) {
         val visibleW = (card.width - cut).coerceAtLeast(dp(24).toFloat())
-        (card as? NoteCardView)?.visibleWidth = visibleW
+        val nc = card as? NoteCardView ?: return
+        nc.visibleWidth = visibleW
+        nc.rollFraction = (cut / deleteCutMax()).coerceIn(0f, 1f)
     }
 
     /** 拖动时其他便签纸让位：空出 targetIndex 处的插入位置（动画平滑过渡） */

@@ -2,16 +2,20 @@ package com.example.pomodoro
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 
 /**
- * 便签纸卡片：自绘圆角矩形背景，支持从右侧动态裁剪（visibleWidth）。
+ * 便签纸卡片：自绘圆角矩形背景，支持从右侧动态裁剪（visibleWidth），
+ * 左滑时在可见区域右边缘画一个卷起的纸卷（rollFraction 0~1），模拟纸从右侧卷起。
  * 裁剪时左右两端都保持圆角；子视图（文字）只做绘制裁剪，位置不变，
  * 因此左侧圆角和文字左内边距在左滑过程中始终保持。
  */
@@ -35,13 +39,27 @@ class NoteCardView(context: Context) : FrameLayout(context) {
         set(value) {
             if (field == value) return
             field = value
+            if (value < 0f) rollFraction = 0f
             invalidate()
             invalidateOutline()
         }
 
+    /** 纸卷卷起程度 0~1（0 不卷，1 完全卷起露出删除键） */
+    var rollFraction: Float = 0f
+        set(value) {
+            val v = value.coerceIn(0f, 1f)
+            if (field == v) return
+            field = v
+            invalidate()
+        }
+
+    private val density = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rollPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rollShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private val rect = RectF()
+    private val rollRect = RectF()
 
     init {
         setWillNotDraw(false)
@@ -60,13 +78,17 @@ class NoteCardView(context: Context) : FrameLayout(context) {
         return if (vw >= 0f && vw < width.toFloat()) vw else width.toFloat()
     }
 
+    private fun buildRoundRect(w: Float) {
+        rect.set(0f, 0f, w, height.toFloat())
+        path.reset()
+        path.addRoundRect(rect, cornerRadius, cornerRadius, Path.Direction.CW)
+    }
+
     override fun onDraw(canvas: Canvas) {
         val w = effectiveWidth()
         if (w <= 0f) return
         paint.color = bgColor
-        rect.set(0f, 0f, w, height.toFloat())
-        path.reset()
-        path.addRoundRect(rect, cornerRadius, cornerRadius, Path.Direction.CW)
+        buildRoundRect(w)
         canvas.drawPath(path, paint)
     }
 
@@ -74,14 +96,60 @@ class NoteCardView(context: Context) : FrameLayout(context) {
         val w = effectiveWidth()
         if (w < width.toFloat()) {
             canvas.save()
-            rect.set(0f, 0f, w, height.toFloat())
-            path.reset()
-            path.addRoundRect(rect, cornerRadius, cornerRadius, Path.Direction.CW)
+            buildRoundRect(w)
             canvas.clipPath(path)
             super.dispatchDraw(canvas)
+            drawRoll(canvas, w)
             canvas.restore()
         } else {
             super.dispatchDraw(canvas)
         }
+    }
+
+    /** 在可见区域右边缘画卷起的纸卷：左侧投影 + 圆柱渐变 + 端面弧线 */
+    private fun drawRoll(canvas: Canvas, w: Float) {
+        val f = rollFraction
+        if (f <= 0.01f || w <= 0f) return
+        val h = height.toFloat()
+        if (h <= 0f) return
+        val rollW = 13f * density * f
+        val shadowW = 8f * density * f
+        val left = (w - rollW).coerceAtLeast(0f)
+
+        // 卷起部分投在纸面上的阴影（左侧）
+        rollShadowPaint.shader = LinearGradient(
+            left - shadowW, 0f, left, 0f,
+            0x00000000, 0x3A000000, Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(left - shadowW, 0f, left, h, rollShadowPaint)
+
+        // 圆柱卷筒：暗-亮-暗横向渐变
+        val dark = blend(bgColor, 0xFF000000.toInt(), 0.20f)
+        val light = blend(bgColor, 0xFFFFFFFF.toInt(), 0.70f)
+        val mid = blend(bgColor, 0xFFFFFFFF.toInt(), 0.20f)
+        rollPaint.shader = LinearGradient(
+            left, 0f, w, 0f,
+            intArrayOf(dark, light, mid, dark),
+            floatArrayOf(0f, 0.30f, 0.66f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        val r = rollW / 2f
+        rollRect.set(left, 0f, w, h)
+        canvas.drawRoundRect(rollRect, r, r, rollPaint)
+
+        // 卷口：卷筒上下两端画一道细弧线，像纸张卷边的端面
+        rollPaint.shader = null
+        rollPaint.style = Paint.Style.STROKE
+        rollPaint.strokeWidth = 1f * density
+        rollPaint.color = blend(bgColor, 0xFF000000.toInt(), 0.12f)
+        canvas.drawLine(left + r, r, left + r, h - r, rollPaint)
+        rollPaint.style = Paint.Style.FILL
+    }
+
+    private fun blend(c: Int, o: Int, f: Float): Int {
+        val r = (Color.red(c) + (Color.red(o) - Color.red(c)) * f).toInt().coerceIn(0, 255)
+        val g = (Color.green(c) + (Color.green(o) - Color.green(c)) * f).toInt().coerceIn(0, 255)
+        val b = (Color.blue(c) + (Color.blue(o) - Color.blue(c)) * f).toInt().coerceIn(0, 255)
+        return Color.rgb(r, g, b)
     }
 }
