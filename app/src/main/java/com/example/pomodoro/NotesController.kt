@@ -440,8 +440,11 @@ class NotesController(
         shiftDelta.clear()
         edit.isPressed = false
         edit.parent?.requestDisallowInterceptTouchEvent(true)
-        card.translationZ = dp(10).toFloat()
-        if (lift) card.animate().scaleX(1.02f).scaleY(1.02f).setDuration(100).start()
+        // 只有长按「拿起」拖动才抬高层级（阴影变浓）；左滑卷纸保持原阴影
+        if (lift) {
+            card.translationZ = dp(10).toFloat()
+            card.animate().scaleX(1.02f).scaleY(1.02f).setDuration(100).start()
+        }
     }
 
     private fun handleDrag(ev: MotionEvent) {
