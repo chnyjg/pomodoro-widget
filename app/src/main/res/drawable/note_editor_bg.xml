@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#ffffff" />
+    <!-- 左侧两角直角，与选中的彩色标签无缝连成一体；右侧两角 8dp 圆角 -->
+    <corners
+        android:topLeftRadius="0dp"
+        android:bottomLeftRadius="0dp"
+        android:topRightRadius="8dp"
+        android:bottomRightRadius="8dp" />
+</shape>

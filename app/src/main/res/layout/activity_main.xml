@@ -479,7 +479,7 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1.85"
-                android:background="@drawable/input_bg"
+                android:background="@drawable/note_editor_bg"
                 android:padding="10dp"
                 android:gravity="top|start"
                 android:inputType="textMultiLine|textCapSentences"

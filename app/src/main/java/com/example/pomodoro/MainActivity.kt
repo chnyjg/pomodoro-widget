@@ -208,7 +208,16 @@ class MainActivity : AppCompatActivity() {
                 if (res.merged) {
                     reloadSettingsFromPrefs()   // 补回了数据：刷新界面并把内存值对齐，避免保存时用旧值覆盖
                     if (activeTab == 1) workout = buildWorkoutController()
-                    if (activeTab == 2) { notes = NoteStore.load(prefs); renderNotes() }
+                    if (activeTab == 2) {
+                        notes = NoteStore.load(prefs)
+                        if (editingNoteId != 0L && notes.none { it.id == editingNoteId }) {
+                            editingNoteId = notes.firstOrNull()?.id ?: 0L
+                            val cur = notes.firstOrNull { it.id == editingNoteId }
+                            etNote.setText(cur?.text ?: "")
+                            btnNoteDelete.visibility = if (cur != null) View.VISIBLE else View.GONE
+                        }
+                        renderNotes()
+                    }
                 }
             }
         }.start()
@@ -421,11 +430,17 @@ class MainActivity : AppCompatActivity() {
         prefs.edit().putInt("activeTab", index).apply()
         if (index == 1 && workout.date != TimerService.todayStr()) workout = buildWorkoutController()
         if (index == 2) {
+            val oldEdit = editingNoteId
             notes = NoteStore.load(prefs)
             if (editingNoteId != 0L && notes.none { it.id == editingNoteId }) {
                 editingNoteId = 0L
-                etNote.setText("")
-                btnNoteDelete.visibility = View.GONE
+            }
+            // 进入便签页默认选中第一条彩色标签，让它与白色输入区连成一体
+            if (editingNoteId == 0L && notes.isNotEmpty()) editingNoteId = notes[0].id
+            if (editingNoteId != oldEdit) {
+                val cur = notes.firstOrNull { it.id == editingNoteId }
+                etNote.setText(cur?.text ?: "")
+                btnNoteDelete.visibility = if (cur != null) View.VISIBLE else View.GONE
             }
             renderNotes()
         }
@@ -503,7 +518,27 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    private fun nextNoteId(): Long {
+        var id = System.currentTimeMillis()
+        while (notes.any { it.id == id }) id++
+        return id
+    }
+
+    private fun discardNoteEdit() {
+        // 点「＋」生成但还没写内容的新标签，切走时清掉，不留空白
+        if (editingNoteId != 0L) {
+            val idx = notes.indexOfFirst { it.id == editingNoteId }
+            if (idx >= 0 && notes[idx].text.isBlank()) notes.removeAt(idx)
+        }
+        editingNoteId = 0L
+        etNote.setText("")
+        btnNoteDelete.visibility = View.GONE
+        renderNotes()
+    }
+
     private fun selectNote(n: NoteItem) {
+        if (n.id == editingNoteId) return
+        discardNoteEdit()
         editingNoteId = n.id
         etNote.setText(n.text)
         etNote.setSelection(n.text.length)
@@ -511,15 +546,14 @@ class MainActivity : AppCompatActivity() {
         renderNotes()
     }
 
-    private fun discardNoteEdit() {
-        editingNoteId = 0L
-        etNote.setText("")
-        btnNoteDelete.visibility = View.GONE
-        renderNotes()
-    }
-
+    /** 点「＋」在底部追加一条新标签并选中，让它与输入区连成一体 */
     private fun startNewNote() {
         discardNoteEdit()
+        val id = nextNoteId()
+        notes.add(NoteItem(id, "", System.currentTimeMillis()))
+        editingNoteId = id
+        btnNoteDelete.visibility = View.VISIBLE
+        renderNotes()
         etNote.requestFocus()
     }
 
@@ -533,18 +567,25 @@ class MainActivity : AppCompatActivity() {
                 NoteStore.save(prefs, notes)
             }
         } else {
-            var id = System.currentTimeMillis()
-            while (notes.any { it.id == id }) id++
-            notes.add(0, NoteItem(id, text, id))
+            val id = nextNoteId()
+            notes.add(NoteItem(id, text, System.currentTimeMillis()))
             NoteStore.save(prefs, notes)
+            editingNoteId = id
+            btnNoteDelete.visibility = View.VISIBLE
         }
-        startNewNote()
+        renderNotes()
     }
 
     private fun deleteNote() {
         if (editingNoteId == 0L) return
-        notes.removeAll { it.id == editingNoteId }
+        val idx = notes.indexOfFirst { it.id == editingNoteId }
+        if (idx < 0) return
+        notes.removeAt(idx)
         NoteStore.save(prefs, notes)
-        startNewNote()
+        val next = notes.getOrNull(minOf(idx, notes.lastIndex))
+        editingNoteId = next?.id ?: 0L
+        etNote.setText(next?.text ?: "")
+        btnNoteDelete.visibility = if (next != null) View.VISIBLE else View.GONE
+        renderNotes()
     }
 }

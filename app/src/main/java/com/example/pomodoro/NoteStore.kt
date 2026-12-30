@@ -21,7 +21,8 @@ object NoteStore {
             if (id == 0L) continue
             list.add(NoteItem(id, text, o.optLong("ts", id)))
         }
-        list.sortByDescending { it.ts }
+        // 按创建顺序：先写的在上，点「＋」新增的排在下方
+        list.sortWith(compareBy<NoteItem> { it.ts }.thenBy { it.id })
         return list
     }
 
