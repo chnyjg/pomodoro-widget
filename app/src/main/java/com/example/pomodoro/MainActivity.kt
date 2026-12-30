@@ -641,6 +641,13 @@ class MainActivity : AppCompatActivity() {
         return layout.getOffsetForHorizontal(line, lx)
     }
 
+    /** 段与段之间额外补的空白（段内行距的一半，使段距 = 1.5 倍行距） */
+    private fun paraGapPx(): Int {
+        val fm = etNote.paint.fontMetrics
+        val pitch = (fm.descent - fm.ascent) * etNote.lineSpacingMultiplier + etNote.lineSpacingExtra
+        return (pitch * 0.5f).toInt()
+    }
+
     /** 按换行切出非空段落区间（闭区间） */
     private fun paraRanges(s: String): List<IntRange> {
         val out = ArrayList<IntRange>()
@@ -663,7 +670,11 @@ class MainActivity : AppCompatActivity() {
         val lineStart = layout.getLineForOffset(r.first)
         val lineEnd = layout.getLineForOffset(r.last.coerceAtLeast(r.first))
         val top = layout.getLineTop(lineStart)
-        val bottom = layout.getLineBottom(lineEnd)
+        var bottom = layout.getLineBottom(lineEnd)
+        // 段尾换行行带 1.5 倍段间距（多补的 descent），纸片不带这段空白，只裁文字本身
+        if (r.last + 1 < s.length && s[r.last + 1] == '\n') {
+            bottom = (bottom - paraGapPx()).coerceAtLeast(top + 1)
+        }
         val h = (bottom - top).coerceAtLeast(1)
         val w = etNote.width
         if (w <= 0) return
@@ -936,9 +947,7 @@ class MainActivity : AppCompatActivity() {
         editable.getSpans(0, editable.length, ParaGapSpan::class.java).forEach { editable.removeSpan(it) }
         val s = editable.toString()
         // 段间距：段与段之间的距离取段内行距的 1.5 倍（即在段尾换行行下方多补半个行距）
-        val fm = etNote.paint.fontMetrics
-        val pitch = (fm.descent - fm.ascent) * etNote.lineSpacingMultiplier + etNote.lineSpacingExtra
-        val paraGap = (pitch * 0.5f).toInt()
+        val paraGap = paraGapPx()
         if (paraGap > 0) {
             for (i in s.indices) {
                 if (s[i] == '\n') {
