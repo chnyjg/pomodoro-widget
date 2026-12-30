@@ -18,6 +18,7 @@ import android.text.Editable
 import android.text.Spanned
 import android.text.TextUtils
 import android.text.TextWatcher
+import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.ImageSpan
 import android.text.style.StrikethroughSpan
@@ -25,8 +26,10 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
@@ -63,6 +66,19 @@ class MainActivity : AppCompatActivity() {
     private var activeTab = 0
     private lateinit var workout: WorkoutLogController
     private lateinit var calendar: CalendarController
+
+    // 便签段落块：长按拖动排序、左滑出红色删除键
+    private var paraDragging = false
+    private var paraArmedDelete = false
+    private var paraDownX = 0f
+    private var paraDownY = 0f
+    private var paraTouchMoved = false
+    private var paraLongPress: Runnable? = null
+    private var paraDragStart = -1
+    private var paraDragEnd = -1
+    private var paraHighlight: BackgroundColorSpan? = null
+    private var paraPendingDelete: IntRange? = null
+    private var paraDeleteBtn: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -439,6 +455,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showTab(index: Int) {
         // 切走前先把输入框里没点保存的内容写回
+        cancelParaDelete()
         commitNoteEdit()
         activeTab = index
         val tabViews = listOf(
@@ -503,29 +520,273 @@ class MainActivity : AppCompatActivity() {
         etNote.setOnClickListener { disarmDelete() }
         findViewById<View>(R.id.page_notes).apply {
             isClickable = true
-            setOnClickListener { disarmDelete() }
+            setOnClickListener { disarmDelete(); cancelParaDelete() }
         }
         etNote.setOnTouchListener { _, ev ->
-            if (ev.action == MotionEvent.ACTION_UP) {
-                val layout = etNote.layout
-                if (layout != null) {
-                    val off = layout.getOffsetForHorizontal(
-                        layout.getLineForVertical(ev.y.toInt()), ev.x
-                    )
-                    val text = etNote.text
-                    val spans = text.getSpans(
-                        maxOf(0, off - 1), minOf(text.length, off + 1), ImageSpan::class.java
-                    )
-                    val hit = spans.firstOrNull { off in text.getSpanStart(it)..text.getSpanEnd(it) }
-                    if (hit != null) {
-                        toggleTodo(hit)
-                        return@setOnTouchListener true
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    cancelParaDelete()
+                    paraTouchMoved = false
+                    paraDownX = ev.rawX
+                    paraDownY = ev.rawY
+                    val lx = ev.x
+                    val ly = ev.y
+                    paraLongPress?.let { etNote.removeCallbacks(it) }
+                    val r = Runnable {
+                        if (!paraTouchMoved && !paraDragging) {
+                            etNote.cancelLongPress()
+                            val off = offsetAtPoint(lx, ly)
+                            if (off >= 0) startParaDrag(off)
+                        }
+                    }
+                    paraLongPress = r
+                    etNote.postDelayed(r, 380)
+                    false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (paraDragging) {
+                        handleParaDrag(ev)
+                        true
+                    } else {
+                        if (!paraTouchMoved) {
+                            val dx = ev.rawX - paraDownX
+                            val dy = ev.rawY - paraDownY
+                            val slop = dp(8).toFloat()
+                            if (dx * dx + dy * dy > slop * slop) {
+                                paraTouchMoved = true
+                                paraLongPress?.let { etNote.removeCallbacks(it) }
+                            }
+                        }
+                        false
                     }
                 }
+                MotionEvent.ACTION_UP -> {
+                    paraLongPress?.let { etNote.removeCallbacks(it) }
+                    if (paraDragging) {
+                        finishParaDrag()
+                        return@setOnTouchListener true
+                    }
+                    val layout = etNote.layout
+                    if (layout != null) {
+                        val off = layout.getOffsetForHorizontal(
+                            layout.getLineForVertical(ev.y.toInt()), ev.x
+                        )
+                        val text = etNote.text
+                        val spans = text.getSpans(
+                            maxOf(0, off - 1), minOf(text.length, off + 1), ImageSpan::class.java
+                        )
+                        val hit = spans.firstOrNull { off in text.getSpanStart(it)..text.getSpanEnd(it) }
+                        if (hit != null) {
+                            toggleTodo(hit)
+                            return@setOnTouchListener true
+                        }
+                    }
+                    false
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    paraLongPress?.let { etNote.removeCallbacks(it) }
+                    if (paraDragging) {
+                        finishParaDrag()
+                        true
+                    } else false
+                }
+                else -> false
             }
-            false
         }
         renderNotes()
+    }
+
+    /** 把触摸点换算成文本偏移（考虑内边距与滚动） */
+    private fun offsetAtPoint(x: Float, y: Float): Int {
+        val layout = etNote.layout ?: return -1
+        val lx = (x - etNote.totalPaddingLeft + etNote.scrollX)
+            .coerceIn(0f, maxOf(0, layout.width - 1).toFloat())
+        val ly = (y - etNote.totalPaddingTop + etNote.scrollY)
+            .coerceIn(0f, maxOf(0, layout.height - 1).toFloat())
+        val line = layout.getLineForVertical(ly.toInt())
+        return layout.getOffsetForHorizontal(line, lx)
+    }
+
+    /** 按换行切出非空段落区间（闭区间） */
+    private fun paraRanges(s: String): List<IntRange> {
+        val out = ArrayList<IntRange>()
+        var start = 0
+        while (start <= s.length) {
+            var end = s.indexOf('\n', start)
+            if (end < 0) end = s.length
+            if (end > start) out.add(start..(end - 1))
+            if (end >= s.length) break
+            start = end + 1
+        }
+        return out
+    }
+
+    private fun startParaDrag(offset: Int) {
+        val text = etNote.text.toString()
+        val r = paraRanges(text).firstOrNull { offset in it } ?: return
+        paraDragging = true
+        paraArmedDelete = false
+        paraPendingDelete = null
+        paraDragStart = r.first
+        paraDragEnd = r.last + 1
+        applyParaHighlight(false)
+    }
+
+    private fun handleParaDrag(ev: MotionEvent) {
+        val dx = ev.rawX - paraDownX
+        val off = offsetAtPoint(ev.x, ev.y)
+        if (off >= 0) {
+            val ranges = paraRanges(etNote.text.toString())
+            val target = ranges.firstOrNull { off in it } ?: ranges.lastOrNull()
+            if (target != null) {
+                val curIdx = ranges.indexOfFirst { it.first == paraDragStart }
+                val tgtIdx = ranges.indexOfFirst { it.first == target.first }
+                if (curIdx >= 0 && tgtIdx >= 0 && curIdx != tgtIdx) movePara(curIdx, tgtIdx)
+            }
+        }
+        val threshold = dp(48).toFloat()
+        if (dx < -threshold) {
+            if (!paraArmedDelete) {
+                paraArmedDelete = true
+                applyParaHighlight(true)
+                showParaDeleteButton()
+            }
+        } else if (dx > -threshold / 2f) {
+            if (paraArmedDelete) {
+                paraArmedDelete = false
+                applyParaHighlight(false)
+                hideParaDeleteButton()
+            }
+        }
+        if (paraArmedDelete) positionParaDeleteButton()
+    }
+
+    /** 把第 from 段整体移到第 to 段的位置，重排文本并保持高亮跟随 */
+    private fun movePara(from: Int, to: Int) {
+        val s = etNote.text.toString()
+        val ranges = paraRanges(s)
+        if (from !in ranges.indices || to !in ranges.indices) return
+        val parts = ranges.map { s.substring(it.first, it.last + 1) }
+        val item = parts[from]
+        val m = parts.toMutableList()
+        m.removeAt(from)
+        m.add(to, item)
+        val newText = m.joinToString("\n")
+        val start = m.take(to).sumOf { it.length + 1 }
+        paraDragStart = start
+        paraDragEnd = start + item.length
+        val ed = etNote.text
+        ed.replace(0, ed.length, newText)
+        paraHighlight = null
+        applyParaHighlight(paraArmedDelete)
+        if (paraArmedDelete) positionParaDeleteButton()
+    }
+
+    private fun applyParaHighlight(red: Boolean) {
+        val ed = etNote.text
+        paraHighlight?.let { ed.removeSpan(it) }
+        paraHighlight = null
+        val range: IntRange? = paraPendingDelete ?: if (paraDragging && paraDragStart in 0 until paraDragEnd) {
+            paraDragStart..(paraDragEnd - 1)
+        } else null
+        if (range != null && range.first >= 0 && range.last < ed.length) {
+            val span = BackgroundColorSpan(if (red) 0x55EF5350 else 0x3342A5F5)
+            ed.setSpan(span, range.first, range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            paraHighlight = span
+        }
+    }
+
+    private fun showParaDeleteButton() {
+        val root = findViewById<ViewGroup>(android.R.id.content)
+        var btn = paraDeleteBtn
+        if (btn == null) {
+            btn = TextView(this).apply {
+                text = "删除"
+                textSize = 14f
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    setColor(0xFFE53935.toInt())
+                    cornerRadius = dp(8).toFloat()
+                }
+                setOnClickListener { deletePendingPara() }
+            }
+            root.addView(btn, FrameLayout.LayoutParams(dp(60), dp(40)))
+            paraDeleteBtn = btn
+        }
+        btn.visibility = View.VISIBLE
+        positionParaDeleteButton()
+    }
+
+    private fun positionParaDeleteButton() {
+        val btn = paraDeleteBtn ?: return
+        val layout = etNote.layout ?: return
+        val start = paraPendingDelete?.first ?: if (paraDragging) paraDragStart else return
+        val len = etNote.text.length
+        if (start < 0 || start > len) return
+        val line = layout.getLineForOffset(start)
+        val root = findViewById<ViewGroup>(android.R.id.content)
+        val edLoc = IntArray(2)
+        etNote.getLocationInWindow(edLoc)
+        val rootLoc = IntArray(2)
+        root.getLocationInWindow(rootLoc)
+        val topInView = etNote.totalPaddingTop - etNote.scrollY + layout.getLineTop(line)
+        val x = edLoc[0] - rootLoc[0] + etNote.width - dp(60) - dp(8)
+        val y = edLoc[1] - rootLoc[1] + topInView - dp(4)
+        val lp = btn.layoutParams as FrameLayout.LayoutParams
+        lp.leftMargin = x
+        lp.topMargin = y.coerceAtLeast(0)
+        btn.layoutParams = lp
+    }
+
+    private fun hideParaDeleteButton() {
+        paraDeleteBtn?.visibility = View.GONE
+    }
+
+    private fun finishParaDrag() {
+        if (paraArmedDelete) {
+            paraPendingDelete = paraDragStart..(paraDragEnd - 1)
+            paraDragging = false
+            applyParaHighlight(true)
+            showParaDeleteButton()
+        } else {
+            paraDragging = false
+            paraPendingDelete = null
+            applyParaHighlight(false)
+            hideParaDeleteButton()
+            commitNoteEdit()
+        }
+    }
+
+    /** 点红色删除键：删掉该段及其相邻换行 */
+    private fun deletePendingPara() {
+        val r = paraPendingDelete ?: return
+        val ed = etNote.text
+        var s = r.first
+        var e = r.last + 1
+        if (s < 0 || e > ed.length) return
+        if (e < ed.length && ed[e] == '\n') {
+            e++
+        } else if (s > 0 && ed[s - 1] == '\n') {
+            s--
+        }
+        ed.delete(s, e)
+        paraPendingDelete = null
+        paraDragging = false
+        hideParaDeleteButton()
+        paraHighlight = null
+        applyParaHighlight(false)
+        commitNoteEdit()
+    }
+
+    private fun cancelParaDelete() {
+        if (paraPendingDelete != null) {
+            paraPendingDelete = null
+            hideParaDeleteButton()
+            paraHighlight = null
+            applyParaHighlight(false)
+        }
     }
 
     /** 把文本里所有任务标记重画成复选框/@#完成态（灰度+删除线） */
@@ -771,6 +1032,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun selectNote(n: NoteItem) {
         if (n.id == editingNoteId) return
+        cancelParaDelete()
         commitNoteEdit()
         armedDeleteId = 0L
         val cur = notes.firstOrNull { it.id == n.id } ?: n
@@ -782,6 +1044,7 @@ class MainActivity : AppCompatActivity() {
 
     /** 点「＋」在现有标签下方追加一条新彩色标签并选中，立即落盘 */
     private fun startNewNote() {
+        cancelParaDelete()
         commitNoteEdit()
         armedDeleteId = 0L
         val id = nextNoteId()
