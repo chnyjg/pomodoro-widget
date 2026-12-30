@@ -462,9 +462,9 @@
             android:baselineAligned="false">
 
             <ScrollView
-                android:layout_width="0dp"
+                android:layout_width="60dp"
                 android:layout_height="match_parent"
-                android:layout_weight="0.65"
+                android:scrollbars="none"
                 android:fillViewport="true">
 
                 <LinearLayout
@@ -478,7 +478,7 @@
                 android:id="@+id/et_note"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1.85"
+                android:layout_weight="1"
                 android:background="@drawable/note_editor_bg"
                 android:padding="10dp"
                 android:gravity="top|start"

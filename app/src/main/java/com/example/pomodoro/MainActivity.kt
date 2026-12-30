@@ -465,31 +465,19 @@ class MainActivity : AppCompatActivity() {
         return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
     }
 
-    /** 所有标签同一形状：左侧上下圆角、右侧直角无描边，始终紧贴输入区 */
-    private fun noteItemBg(color: Int) = GradientDrawable().apply {
-        setColor(color)
-        val r = 8f * resources.displayMetrics.density
-        cornerRadii = floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
-    }
+    /** 所有标签同一形状：左侧正方形、右侧半圆，不写字，始终紧贴输入区 */
+    private fun noteItemBg(color: Int) = NoteTagDrawable(color)
 
     private fun renderNotes() {
         noteList.removeAllViews()
-        val itemH = dp(48)
+        val itemH = dp(40)
         val gap = dp(8)
         for ((idx, n) in notes.withIndex()) {
             val sel = n.id == editingNoteId
             val base = noteColors[idx % noteColors.size]
             val tv = TextView(this).apply {
-                text = NoteStore.shortTitle(n.text)
-                textSize = 15f
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                gravity = Gravity.CENTER
-                // 形状一律连体；选中用原色高光，未选中压暗一级
+                // 标签只保留形状和颜色，不显示文字
                 background = noteItemBg(if (sel) base else dimColor(base))
-                setTextColor(if (sel) 0xFF1B5E20.toInt() else 0xFF444444.toInt())
-                setTypeface(null, if (sel) Typeface.BOLD else Typeface.NORMAL)
-                // 用色差和字重区分选中，不用阴影（阴影会投到右侧输入区，破坏连体）
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { selectNote(n) }
@@ -504,13 +492,12 @@ class MainActivity : AppCompatActivity() {
         }
         val add = TextView(this).apply {
             text = "＋"
-            textSize = 20f
+            textSize = 18f
             gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                setColor(0xFFF1F8E9.toInt())
-                val r = 8f * resources.displayMetrics.density
-                cornerRadii = floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
-            }
+            includeFontPadding = false
+            // 「＋」居中在左侧正方形部分（右侧 20dp 是半圆头）
+            setPadding(0, 0, dp(20), 0)
+            background = noteItemBg(Color.parseColor("#C8E6C9"))
             setTextColor(0xFF2E7D32.toInt())
             isClickable = true
             isFocusable = true
