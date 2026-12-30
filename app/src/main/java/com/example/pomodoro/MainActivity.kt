@@ -95,18 +95,7 @@ class MainActivity : AppCompatActivity() {
             if (ringTimes < 5) { ringTimes++; tvRingTimes.text = ringTimes.toString(); syncSetting("ringTimes", ringTimes) }
         }
 
-        // 铃声音量：铃声走系统「闹钟音量」声轨，平时按音量键调的是媒体音量所以没反应；
-        // 这里直接调闹钟音量，铃声大小立即生效（系统级设置，会保留）
-        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val tvRingVol = findViewById<TextView>(R.id.tv_ring_vol)
-        findViewById<Button>(R.id.btn_ring_vol_minus).setOnClickListener {
-            am.adjustStreamVolume(AudioManager.STREAM_ALARM, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
-            showRingVolume(am, tvRingVol)
-        }
-        findViewById<Button>(R.id.btn_ring_vol_plus).setOnClickListener {
-            am.adjustStreamVolume(AudioManager.STREAM_ALARM, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
-            showRingVolume(am, tvRingVol)
-        }
+        // 铃声音量不在设置页单独放：铃声走系统「闹钟音量」，用系统设置里的闹钟音量即可
 
         // 悬浮窗背景模式：点击循环切换 普通 → 透明 → 玻璃
         // 兼容旧版本的 transparent 布尔 key
@@ -191,8 +180,6 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         findViewById<TextView>(R.id.tv_exercise_count).text =
             "${WorkoutStore.loadExercises(prefs).size} 个动作"
-        showRingVolume(getSystemService(Context.AUDIO_SERVICE) as AudioManager,
-            findViewById(R.id.tv_ring_vol))
         refreshBackupStatus()
         // 每天首次打开 App：自动从邮箱补回缺失记录，并发送当天最新备份
         if (!autoSyncStarted && EmailBackup.isConfigured(prefs)) {
@@ -268,14 +255,14 @@ class MainActivity : AppCompatActivity() {
             "${WorkoutStore.loadExercises(prefs).size} 个动作"
     }
 
-    /** 刷新「铃声音量」百分比显示（系统闹钟音量） */
-    private fun showRingVolume(am: AudioManager, tv: TextView) {
+    /** 当前系统闹钟音量百分比文本 */
+    private fun alarmVolPercent(am: AudioManager): String {
         val cur = am.getStreamVolume(AudioManager.STREAM_ALARM)
         val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-        tv.text = if (max > 0) "${cur * 100 / max}%" else "0%"
+        return if (max > 0) "${cur * 100 / max}%" else "0%"
     }
 
-    /** 试听响铃时拦截音量键，改为调「闹钟音量」，按音量键就能直接听到铃声变大变小 */
+    /** 试听响铃时拦截音量键，改为调系统「闹钟音量」，按音量键就能直接听到铃声变大变小 */
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (::preview.isInitialized && preview.isRunning && previewKind == "ring" &&
             (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
@@ -283,9 +270,7 @@ class MainActivity : AppCompatActivity() {
             val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
             val dir = if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
             am.adjustStreamVolume(AudioManager.STREAM_ALARM, dir, AudioManager.FLAG_SHOW_UI)
-            val tv = findViewById<TextView>(R.id.tv_ring_vol)
-            showRingVolume(am, tv)
-            Toast.makeText(this, "铃声音量（闹钟音量）：${tv.text}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "铃声音量（系统闹钟音量）：${alarmVolPercent(am)}", Toast.LENGTH_SHORT).show()
             return true
         }
         return super.onKeyDown(keyCode, event)
