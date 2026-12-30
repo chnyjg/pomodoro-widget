@@ -66,16 +66,16 @@ class MainActivity : AppCompatActivity() {
         tvBreak.text = breakMin.toString()
 
         // 工作用时：以 5 分钟为单位调整
-        findViewById<Button>(R.id.btn_work_minus).setOnClickListener {
+        findViewById<View>(R.id.btn_work_minus).setOnClickListener {
             if (workMin > 5) { workMin -= 5; tvWork.text = workMin.toString(); syncSetting("workMin", workMin) }
         }
-        findViewById<Button>(R.id.btn_work_plus).setOnClickListener {
+        findViewById<View>(R.id.btn_work_plus).setOnClickListener {
             if (workMin < 180) { workMin += 5; tvWork.text = workMin.toString(); syncSetting("workMin", workMin) }
         }
-        findViewById<Button>(R.id.btn_break_minus).setOnClickListener {
+        findViewById<View>(R.id.btn_break_minus).setOnClickListener {
             if (breakMin > 1) { breakMin--; tvBreak.text = breakMin.toString(); syncSetting("breakMin", breakMin) }   // 下限 1 分钟，避免休息时长为 0
         }
-        findViewById<Button>(R.id.btn_break_plus).setOnClickListener {
+        findViewById<View>(R.id.btn_break_plus).setOnClickListener {
             if (breakMin < 60) { breakMin++; tvBreak.text = breakMin.toString(); syncSetting("breakMin", breakMin) }
         }
 
