@@ -33,6 +33,10 @@ object NoteStore {
         prefs.edit().putString(KEY, arr.toString()).apply()
     }
 
+    /** 竖向小标签只取内容头两三个字 */
+    fun shortTitle(text: String, limit: Int = 3): String =
+        text.replace('\r', ' ').replace('\n', ' ').trim().take(limit)
+
     /** 标题取内容头一两句话，最多 22 字，超出截断 */
     fun title(text: String): String {
         val clean = text.replace('\r', ' ').replace('\n', ' ').replace(Regex("[ \\t]+"), " ").trim()

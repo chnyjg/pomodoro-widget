@@ -46,6 +46,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etNote: EditText
     private lateinit var btnNoteDelete: View
     private var notes = mutableListOf<NoteItem>()
+    // 便签小标签配色，与运动动作标签一致
+    private val noteColors = intArrayOf(
+        0xFFFFD9D9.toInt(), 0xFFD9F2D9.toInt(), 0xFFFFE8C8.toInt(),
+        0xFFD6E8FF.toInt(), 0xFFEEDBFF.toInt()
+    )
     private var editingNoteId = 0L
     private var activeTab = 0
     private lateinit var workout: WorkoutLogController
@@ -437,26 +442,26 @@ class MainActivity : AppCompatActivity() {
         renderNotes()
     }
 
-    private fun noteItemBg(color: Int) = GradientDrawable().apply {
+    private fun noteItemBg(color: Int, selected: Boolean) = GradientDrawable().apply {
         setColor(color)
+        setStroke(if (selected) 3 else 2, if (selected) 0xFF4CAF50.toInt() else 0xFFE0E0E0.toInt())
         cornerRadius = 8f
     }
 
     private fun renderNotes() {
         noteList.removeAllViews()
-        val itemH = dp(52)
-        val gap = dp(6)
-        for (n in notes) {
+        val itemH = dp(48)
+        val gap = dp(8)
+        for ((idx, n) in notes.withIndex()) {
             val sel = n.id == editingNoteId
             val tv = TextView(this).apply {
-                text = NoteStore.title(n.text)
+                text = NoteStore.shortTitle(n.text)
                 textSize = 15f
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), 0, dp(12), 0)
-                background = noteItemBg(if (sel) Color.parseColor("#E8F5E9") else Color.WHITE)
-                setTextColor(if (sel) Color.parseColor("#2E7D32") else Color.parseColor("#1a1a1a"))
+                gravity = Gravity.CENTER
+                background = noteItemBg(noteColors[idx % noteColors.size], sel)
+                setTextColor(if (sel) 0xFF1B5E20.toInt() else 0xFF333333.toInt())
                 setTypeface(null, if (sel) Typeface.BOLD else Typeface.NORMAL)
                 isClickable = true
                 isFocusable = true
@@ -468,10 +473,14 @@ class MainActivity : AppCompatActivity() {
         }
         val add = TextView(this).apply {
             text = "＋ 新便签"
-            textSize = 15f
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), 0, dp(12), 0)
-            background = noteItemBg(Color.WHITE)
+            textSize = 14f
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(0xFFF1F8E9.toInt())
+                setStroke(2, 0xFFA5D6A7.toInt())
+                cornerRadius = 8f
+            }
+            setTextColor(0xFF2E7D32.toInt())
             isClickable = true
             isFocusable = true
             setOnClickListener { startNewNote() }
