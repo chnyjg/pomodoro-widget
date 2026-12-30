@@ -137,6 +137,15 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, CalendarActivity::class.java))
         }
 
+        // 动效设置平时折叠隐藏，点标题行展开/收起（一次设置即可）
+        val effectsPanel = findViewById<View>(R.id.effects_panel)
+        val tvEffectsArrow = findViewById<TextView>(R.id.tv_effects_arrow)
+        findViewById<View>(R.id.row_effects).setOnClickListener {
+            val show = effectsPanel.visibility != View.VISIBLE
+            effectsPanel.visibility = if (show) View.VISIBLE else View.GONE
+            tvEffectsArrow.text = if (show) "▾" else "▸"
+        }
+
         // 邮箱自动备份：保存邮箱/授权码，点按钮立即执行一次（先补回缺失再发送）
         val etEmail = findViewById<EditText>(R.id.et_backup_email)
         val etAuth = findViewById<EditText>(R.id.et_backup_auth)
