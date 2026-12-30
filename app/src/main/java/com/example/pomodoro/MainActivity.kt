@@ -703,7 +703,7 @@ class MainActivity : AppCompatActivity() {
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
             includeFontPadding = false
-            background = noteItemBg(Color.WHITE, addGray)
+            background = noteItemBg(Color.WHITE, Color.WHITE)
             setTextColor(addGray)
             isClickable = true
             isFocusable = true
