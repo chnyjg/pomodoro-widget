@@ -64,6 +64,8 @@ class NotesController(
     private var downY = 0f
     private var lockedY = 0f
     private var touchMoved = false
+    private var lastTargetIndex = -1
+    private val shiftDelta = HashMap<Long, Float>()   // 拖动时其他纸让位的位移（便签 id -> 位移）
 
     init {
         root.isFocusableInTouchMode = true
@@ -395,6 +397,8 @@ class NotesController(
         dragEdit = edit
         dragId = id
         lockedY = 0f
+        lastTargetIndex = items.indexOfFirst { it.id == id }
+        shiftDelta.clear()
         edit.isPressed = false
         edit.parent?.requestDisallowInterceptTouchEvent(true)
         card.translationZ = dp(10).toFloat()
@@ -410,6 +414,7 @@ class NotesController(
             if (!armedDelete) {
                 armedDelete = true
                 lockedY = card.translationY
+                resetOthersShift()
                 showDeleteButton()
             }
             // 左滑删除：纸的左端和上下位置不动，只从右端逐渐裁掉，露出右侧删除键
@@ -424,7 +429,40 @@ class NotesController(
                 card.clipBounds = null
             }
             card.translationY = dy
+            // 其他便签纸自动让位：在目标位置空出一块空间，提示可以松手放下
+            shiftOthers(targetIndexFor(card))
         }
+    }
+
+    /** 拖动时其他便签纸让位：空出 targetIndex 处的插入位置（动画平滑过渡） */
+    private fun shiftOthers(targetIndex: Int) {
+        if (targetIndex == lastTargetIndex) return
+        lastTargetIndex = targetIndex
+        val from = items.indexOfFirst { it.id == dragId }
+        if (from < 0) return
+        val shift = ((dragCard?.height ?: 0) + dp(14)).toFloat()
+        val others = items.filter { it.id != dragId }
+        for ((i, item) in others.withIndex()) {
+            val other = cardById[item.id] ?: continue
+            val delta = when {
+                i < from && i >= targetIndex -> shift
+                i >= from && i < targetIndex -> -shift
+                else -> 0f
+            }
+            shiftDelta[item.id] = delta
+            other.animate().translationY(delta).setDuration(140).start()
+        }
+    }
+
+    /** 其他便签纸回到原位（进入左滑删除时用） */
+    private fun resetOthersShift() {
+        lastTargetIndex = items.indexOfFirst { it.id == dragId }
+        for ((id, delta) in shiftDelta) {
+            if (delta != 0f) {
+                cardById[id]?.animate()?.translationY(0f)?.setDuration(140)?.start()
+            }
+        }
+        shiftDelta.clear()
     }
 
     private fun showDeleteButton() {
@@ -492,12 +530,25 @@ class NotesController(
     }
 
     private fun slotTranslationY(card: FrameLayout, targetIndex: Int): Float {
-        val others = items.filter { it.id != dragId }.mapNotNull { cardById[it.id] }
+        val others = items.filter { it.id != dragId }.mapNotNull { item -> cardById[item.id]?.let { item.id to it } }
         val gap = dp(14)
+        if (others.isEmpty()) return -card.top.toFloat()
+        // 其他纸已让位：按其让位后的实际位置算空位的顶端
+        fun topOf(p: Pair<Long, FrameLayout>): Int =
+            p.second.top + (shiftDelta[p.first] ?: 0f).toInt()
         val targetTop: Int = when {
-            others.isEmpty() -> 0
-            targetIndex >= others.size -> others.last().bottom + gap
-            else -> others[targetIndex.coerceAtLeast(0)].top
+            targetIndex <= 0 -> {
+                val first = others.first()
+                topOf(first) - gap - card.height
+            }
+            targetIndex >= others.size -> {
+                val last = others.last()
+                topOf(last) + last.second.height + gap
+            }
+            else -> {
+                val prev = others[targetIndex - 1]
+                topOf(prev) + prev.second.height + gap
+            }
         }
         return (targetTop - card.top).toFloat()
     }
@@ -511,6 +562,12 @@ class NotesController(
             card.scaleY = 1f
             card.clipBounds = null
         }
+        // 让位的其他纸归位
+        for (id in shiftDelta.keys) {
+            cardById[id]?.let { it.animate().cancel(); it.translationY = 0f }
+        }
+        shiftDelta.clear()
+        lastTargetIndex = -1
         dragCard = null
         dragEdit = null
         dragId = 0L
