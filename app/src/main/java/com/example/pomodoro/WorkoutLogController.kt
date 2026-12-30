@@ -542,7 +542,7 @@ class WorkoutLogController(
         WorkoutStore.addGroup(prefs, date, WorkoutStore.nowTime(), items)
         baseTotals.clear()
         baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
-        for (name in names) values[name] = 0f
+        // 保存后保留本次填的数值：下一组大概率也是同样的量，不用重新滑回 22
         pickedOrder.clear()
         select(activeName, userPick = false)
     }
