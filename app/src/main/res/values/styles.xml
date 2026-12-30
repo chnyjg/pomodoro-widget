@@ -5,5 +5,12 @@
         <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowBackground">#f0f0f2</item>
         <item name="android:textColor">#1a1a1a</item>
+        <item name="buttonStyle">@style/RoundedButton</item>
+        <item name="android:buttonStyle">@style/RoundedButton</item>
+    </style>
+
+    <!-- 全 App 按钮统一 8dp 圆角，颜色沿用系统默认 -->
+    <style name="RoundedButton" parent="Widget.AppCompat.Button">
+        <item name="android:background">@drawable/rounded_btn_bg</item>
     </style>
 </resources>

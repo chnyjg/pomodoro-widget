@@ -8,6 +8,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -426,6 +427,11 @@ class MainActivity : AppCompatActivity() {
         renderNotes()
     }
 
+    private fun noteItemBg(color: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = 8f
+    }
+
     private fun renderNotes() {
         noteList.removeAllViews()
         val itemH = dp(52)
@@ -439,7 +445,7 @@ class MainActivity : AppCompatActivity() {
                 ellipsize = TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(12), 0, dp(12), 0)
-                setBackgroundColor(if (sel) Color.parseColor("#E8F5E9") else Color.WHITE)
+                background = noteItemBg(if (sel) Color.parseColor("#E8F5E9") else Color.WHITE)
                 setTextColor(if (sel) Color.parseColor("#2E7D32") else Color.parseColor("#1a1a1a"))
                 setTypeface(null, if (sel) Typeface.BOLD else Typeface.NORMAL)
                 isClickable = true
@@ -455,7 +461,7 @@ class MainActivity : AppCompatActivity() {
             textSize = 15f
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), 0, dp(12), 0)
-            setBackgroundColor(Color.WHITE)
+            background = noteItemBg(Color.WHITE)
             isClickable = true
             isFocusable = true
             setOnClickListener { startNewNote() }

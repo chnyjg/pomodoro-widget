@@ -205,7 +205,7 @@ class WorkoutLogController(
             background = GradientDrawable().apply {
                 setColor(0xFFF1F8E9.toInt())
                 setStroke(2, 0xFFA5D6A7.toInt())
-                cornerRadius = 10f
+                cornerRadius = 8f
             }
             setOnClickListener { openExerciseConfig() }
         }
@@ -502,7 +502,7 @@ class WorkoutLogController(
     private fun tagBg(selected: Boolean, bgColor: Int) = GradientDrawable().apply {
         setColor(bgColor)
         setStroke(if (selected) 3 else 2, if (selected) 0xFF4CAF50.toInt() else 0xFFE0E0E0.toInt())
-        cornerRadius = 10f
+        cornerRadius = 8f
     }
 
     private fun save() {
