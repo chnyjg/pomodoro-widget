@@ -82,7 +82,7 @@ class MainActivity : AppCompatActivity() {
     private var paraTouchMoved = false
     private var paraLongPress: Runnable? = null
     private var paraCard: ImageView? = null
-    private var paraCardLeft = 0f
+    private var paraOverlay: FrameLayout? = null
     private var paraCardTop = 0f
     private var paraCardH = 0
     private var paraDragText = ""
@@ -701,25 +701,36 @@ class MainActivity : AppCompatActivity() {
         etNote.getLocationInWindow(edLoc)
         val rootLoc = IntArray(2)
         root.getLocationInWindow(rootLoc)
-        paraCardLeft = (edLoc[0] - rootLoc[0]).toFloat()
-        paraCardTop = (edLoc[1] - rootLoc[1]).toFloat() + topInView
+        paraCardTop = topInView.toFloat()
         paraCardH = h
         paraDragText = s.substring(r.first, r.last + 1)
         paraInsertIndex = idx.coerceAtMost(paraRanges(etNote.text.toString()).size)
         paraDragging = true
         paraArmedDelete = false
 
+        // 与输入区等大的透明浮层：把纸片和删除键都限制在输入区范围内，左滑不会跑到外面
+        val overlay = FrameLayout(this).apply {
+            clipChildren = true
+            clipToPadding = true
+            isClickable = false
+            isFocusable = false
+        }
+        val olp = FrameLayout.LayoutParams(etNote.width, etNote.height)
+        olp.leftMargin = edLoc[0] - rootLoc[0]
+        olp.topMargin = edLoc[1] - rootLoc[1]
+        root.addView(overlay, olp)
+        paraOverlay = overlay
+
         val card = ImageView(this).apply {
             setImageBitmap(bmp)
             scaleType = ImageView.ScaleType.FIT_XY
-            elevation = dp(8).toFloat()
             isClickable = false
             alpha = 0.98f
         }
         val lp = FrameLayout.LayoutParams(w, h)
-        lp.leftMargin = paraCardLeft.toInt()
+        lp.leftMargin = 0
         lp.topMargin = paraCardTop.toInt()
-        root.addView(card, lp)
+        overlay.addView(card, lp)
         paraCard = card
         card.animate().scaleX(1.03f).scaleY(1.03f).setDuration(110).start()
     }
@@ -750,11 +761,7 @@ class MainActivity : AppCompatActivity() {
     /** 纸片中心当前位于剩余段落列表的插入位置 */
     private fun insertionIndexAtCard(): Int {
         val layout = etNote.layout ?: return paraInsertIndex
-        val edLoc = IntArray(2)
-        etNote.getLocationInWindow(edLoc)
-        val rootLoc = IntArray(2)
-        findViewById<ViewGroup>(android.R.id.content).getLocationInWindow(rootLoc)
-        val cardCenterInView = (paraCardTop + (paraCard?.translationY ?: 0f) - (edLoc[1] - rootLoc[1])) + paraCardH / 2f
+        val cardCenterInView = paraCardTop + (paraCard?.translationY ?: 0f) + paraCardH / 2f
         val yText = cardCenterInView - etNote.totalPaddingTop + etNote.scrollY
         val ranges = paraRanges(etNote.text.toString())
         for ((i, r) in ranges.withIndex()) {
@@ -778,17 +785,12 @@ class MainActivity : AppCompatActivity() {
             else -> ranges[index].first
         }
         val line = layout.getLineForOffset(off.coerceIn(0, s.length))
-        val topInView = etNote.totalPaddingTop - etNote.scrollY + layout.getLineTop(line)
-        val edLoc = IntArray(2)
-        etNote.getLocationInWindow(edLoc)
-        val rootLoc = IntArray(2)
-        findViewById<ViewGroup>(android.R.id.content).getLocationInWindow(rootLoc)
-        val targetTop = (edLoc[1] - rootLoc[1]).toFloat() + topInView
+        val targetTop = etNote.totalPaddingTop - etNote.scrollY + layout.getLineTop(line)
         return targetTop - paraCardTop
     }
 
     private fun showParaDeleteButton() {
-        val root = findViewById<ViewGroup>(android.R.id.content)
+        val overlay = paraOverlay ?: return
         var btn = paraDeleteBtn
         if (btn == null) {
             btn = TextView(this).apply {
@@ -803,8 +805,12 @@ class MainActivity : AppCompatActivity() {
                 }
                 setOnClickListener { confirmDeleteParaCard() }
             }
-            root.addView(btn, FrameLayout.LayoutParams(dp(60), dp(40)))
+            overlay.addView(btn, FrameLayout.LayoutParams(dp(60), dp(40)))
             paraDeleteBtn = btn
+        }
+        if (btn.parent !== overlay) {
+            (btn.parent as? ViewGroup)?.removeView(btn)
+            overlay.addView(btn, FrameLayout.LayoutParams(dp(60), dp(40)))
         }
         btn.visibility = View.VISIBLE
         positionParaDeleteButton()
@@ -813,16 +819,17 @@ class MainActivity : AppCompatActivity() {
     private fun positionParaDeleteButton() {
         val btn = paraDeleteBtn ?: return
         val card = paraCard ?: return
-        val root = findViewById<ViewGroup>(android.R.id.content)
-        val rootLoc = IntArray(2)
-        root.getLocationInWindow(rootLoc)
-        val cardLoc = IntArray(2)
-        card.getLocationInWindow(cardLoc)
-        val x = cardLoc[0] - rootLoc[0] + card.width - dp(60) - dp(6)
-        val y = cardLoc[1] - rootLoc[1] + (card.height - dp(40)) / 2
+        val overlay = paraOverlay ?: return
+        val bw = dp(60)
+        val bh = dp(40)
+        // 固定在输入区右边缘内侧，垂直跟随纸片
+        val x = (overlay.width - bw - dp(6)).coerceAtLeast(0)
+        val y = (paraCardTop + card.translationY + (card.height - bh) / 2f)
+            .toInt()
+            .coerceIn(0, (overlay.height - bh).coerceAtLeast(0))
         val lp = btn.layoutParams as FrameLayout.LayoutParams
-        lp.leftMargin = x.coerceAtLeast(0)
-        lp.topMargin = y.coerceAtLeast(0)
+        lp.leftMargin = x
+        lp.topMargin = y
         btn.layoutParams = lp
     }
 
@@ -882,6 +889,10 @@ class MainActivity : AppCompatActivity() {
         (card.parent as? ViewGroup)?.removeView(card)
         paraCard = null
         hideParaDeleteButton()
+        paraDeleteBtn?.let { b -> (b.parent as? ViewGroup)?.removeView(b) }
+        paraDeleteBtn = null
+        paraOverlay?.let { o -> (o.parent as? ViewGroup)?.removeView(o) }
+        paraOverlay = null
         paraArmedDelete = false
         paraPending = false
         paraDragText = ""
