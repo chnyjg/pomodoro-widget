@@ -472,8 +472,8 @@ class MainActivity : AppCompatActivity() {
             ).apply { bottomMargin = gap })
         }
         val add = TextView(this).apply {
-            text = "＋ 新便签"
-            textSize = 14f
+            text = "＋"
+            textSize = 20f
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 setColor(0xFFF1F8E9.toInt())
@@ -486,7 +486,7 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { startNewNote() }
         }
         noteList.addView(add, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, itemH
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(44)
         ).apply { bottomMargin = gap })
     }
 
