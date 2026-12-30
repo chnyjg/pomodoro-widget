@@ -41,8 +41,11 @@ class NotesRowLayout @JvmOverloads constructor(
     }
 
     override fun dispatchDraw(canvas: Canvas) {
-        drawUnionShadow(canvas)
+        // 先画子视图（标签、输入区），再把阴影画在它们上方、只落在选中块之外：
+        // 这样未选中的标签会被选中块投下的阴影压暗，选中标签与输入区内部保持干净，
+        // 形成「选中标签 + 输入区」浮在未选中标签之上的层次。
         super.dispatchDraw(canvas)
+        drawUnionShadow(canvas)
     }
 
     private fun drawUnionShadow(canvas: Canvas) {
@@ -92,7 +95,12 @@ class NotesRowLayout @JvmOverloads constructor(
 
         paint.color = fillColor
         paint.setShadowLayer(6f * d, 0f, 2f * d, 0x38000000)
+        // 挖掉选中块自身（标签 + 输入区），阴影只画在它外圈：未选中标签、白色背景上
+        canvas.save()
+        @Suppress("DEPRECATION")
+        canvas.clipPath(unionPath, android.graphics.Region.Op.DIFFERENCE)
         canvas.drawPath(unionPath, paint)
+        canvas.restore()
         paint.clearShadowLayer()
     }
 }
