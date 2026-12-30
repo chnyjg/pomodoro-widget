@@ -60,7 +60,7 @@ class WorkoutLogController(
     private val units = LinkedHashMap<String, String>()      // 动作名 -> 单位
     private val weights = HashMap<String, Int>()             // 动作名 -> 负重kg（0 为自重）
     private val baseTotals = HashMap<String, Float>()        // 动作名 -> 今日已记录合计
-    private val tagViews = HashMap<String, TextView>()       // 动作名 -> 标签视图
+    private val tagViews = HashMap<String, LinearLayout>()   // 动作名 -> 标签容器（左名称 / 右今日数量）
     private val pinnedOrder = ArrayList<String>()             // 已固定排位的动作
     private val pickedOrder = ArrayList<String>()             // 本次点选过的动作，按点选先后排序（用于染色）
     private var activeName = ""
@@ -178,19 +178,37 @@ class WorkoutLogController(
     private fun buildTags(ordered: List<WorkoutStore.Exercise>) {
         tagList.removeAllViews()
         tagViews.clear()
-        // 统一固定高度（容纳两行：动作名 + 本次/今日已记），做没做过的标签方框一样大
+        // 统一固定高度，做没做过的标签方框一样大
         val tagHeight = (60 * ctx.resources.displayMetrics.density).toInt()
+        val padH = (12 * ctx.resources.displayMetrics.density).toInt()
         for (e in ordered) {
-            val tag = TextView(ctx).apply {
+            val tag = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(12, 10, 12, 10)
-                textSize = 14f
+                setPadding(padH, 0, padH, 0)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     tagHeight
                 ).apply { bottomMargin = 8 }
                 setOnClickListener { onTagClick(e.name) }
             }
+            val nameTv = TextView(ctx).apply {
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                textSize = 14f
+                layoutParams = LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+                )
+            }
+            val countTv = TextView(ctx).apply {
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                textSize = 14f
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = (4 * ctx.resources.displayMetrics.density).toInt() }
+            }
+            tag.addView(nameTv)
+            tag.addView(countTv)
             tagViews[e.name] = tag
             tagList.addView(tag)
         }
@@ -477,16 +495,19 @@ class WorkoutLogController(
 
     private fun refreshTag(name: String) {
         val tag = tagViews[name] ?: return
-        val cur = values[name] ?: 0f
         val saved = baseTotals[name] ?: 0f
         val selected = name == activeName
-        tag.text = if (saved > 0f)
-            "${label(name)}\n本次 ${WorkoutStore.fmtValue(cur)} · 今日已记 ${WorkoutStore.fmtValue(saved)}"
-        else label(name)
+        val nameTv = tag.getChildAt(0) as TextView
+        val countTv = tag.getChildAt(1) as TextView
+        nameTv.text = label(name)
+        // 只显示今日已记录的数量，简化成右侧一个数字；今天没做则不显示
+        countTv.text = if (saved > 0f) WorkoutStore.fmtValue(saved) else ""
         val idx = if (hasRecord(name)) coloredOrder().indexOf(name) else -1
         val bgColor = if (idx >= 0) PICK_COLORS[idx % PICK_COLORS.size] else 0xFFFFFFFF.toInt()
         tag.background = tagBg(selected, bgColor)
-        tag.setTextColor(if (selected) 0xFF1B5E20.toInt() else 0xFF333333.toInt())
+        val fg = if (selected) 0xFF1B5E20.toInt() else 0xFF333333.toInt()
+        nameTv.setTextColor(fg)
+        countTv.setTextColor(fg)
     }
 
     private fun refreshAllTags() {
