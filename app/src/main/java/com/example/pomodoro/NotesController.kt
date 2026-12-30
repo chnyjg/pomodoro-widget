@@ -53,6 +53,7 @@ class NotesController(
 
     // 拖动 / 左滑删除状态
     private var dragging = false
+    private var dragMode = MODE_NONE      // 本次触摸锁定的手势类型，抬手前不允许切换
     private var armedDelete = false
     private var pendingDelete = false
     private var longPress: Runnable? = null
@@ -428,6 +429,8 @@ class NotesController(
 
     private fun startDrag(card: FrameLayout, edit: EditText, id: Long, lift: Boolean = true) {
         dragging = true
+        // 长按拖动与左滑卷纸是两种互斥手势：一旦进入其中一种，本次触摸不再切换
+        dragMode = if (lift) MODE_REORDER else MODE_SWIPE
         armedDelete = false
         pendingDelete = false
         pendingCardId = 0L
@@ -455,29 +458,32 @@ class NotesController(
         }
         val dx = ev.rawX - downX
         val dy = ev.rawY - downY
-        val threshold = dp(28).toFloat()
-        if (dx < -threshold) {
-            if (!armedDelete) {
-                armedDelete = true
-                lockedY = card.translationY
-                resetOthersShift()
-                showDeleteButton()
+        if (dragMode == MODE_SWIPE) {
+            // 左滑卷纸：本次触摸只处理水平方向，上下位移一律忽略
+            val threshold = dp(28).toFloat()
+            if (dx < -threshold) {
+                if (!armedDelete) {
+                    armedDelete = true
+                    showDeleteButton()
+                }
+                // 纸的左端和上下位置不动，只从右端裁掉刚好露出删除键的宽度
+                card.translationY = 0f
+                applyDeleteClip(card, (-dx - threshold).coerceIn(0f, deleteCutMax().toFloat()))
+                positionDeleteButton(card)
+            } else {
+                if (armedDelete) {
+                    armedDelete = false
+                    hideDeleteButton()
+                    // 往右拉回：卷起的纸卷平滑展开（短缓动），不再瞬间复原
+                    (card as? NoteCardView)?.animateUnroll(200)
+                }
             }
-            // 左滑删除：纸的左端和上下位置不动，只从右端裁掉刚好露出删除键的宽度
-            card.translationY = lockedY
-            applyDeleteClip(card, (-dx - threshold).coerceIn(0f, deleteCutMax().toFloat()))
-            positionDeleteButton(card)
-        } else {
-            if (armedDelete) {
-                armedDelete = false
-                hideDeleteButton()
-                // 往右拉回：卷起的纸卷平滑展开（短缓动），不再瞬间复原
-                (card as? NoteCardView)?.animateUnroll(200)
-            }
-            card.translationY = dy
-            // 其他便签纸自动让位：在目标位置空出一块空间，提示可以松手放下
-            shiftOthers(targetIndexFor(card))
+            return
         }
+        // 长按拖动（MODE_REORDER）：只处理上下移动与让位，横向位移不触发卷纸
+        card.translationY = dy
+        // 其他便签纸自动让位：在目标位置空出一块空间，提示可以松手放下
+        shiftOthers(targetIndexFor(card))
     }
 
     /** 从卡片右侧裁掉 cut 像素：卡片自绘圆角矩形，左右两端都保持圆角，文字位置不变（左侧内边距不变） */
@@ -553,12 +559,30 @@ class NotesController(
         val card = dragCard ?: return
         dragging = false
         dragEdit?.parent?.requestDisallowInterceptTouchEvent(false)
-        if (armedDelete) {
-            pendingDelete = true
-            pendingCardId = dragId
-            // 松手后保证删除键完整露出：裁剪固定到刚好露出按钮的宽度
-            applyDeleteClip(card, deleteCutMax().toFloat())
-            positionDeleteButton(card)
+        if (dragMode == MODE_SWIPE) {
+            if (armedDelete) {
+                pendingDelete = true
+                pendingCardId = dragId
+                // 松手后保证删除键完整露出：裁剪固定到刚好露出按钮的宽度
+                applyDeleteClip(card, deleteCutMax().toFloat())
+                positionDeleteButton(card)
+                return
+            }
+            // 已往右拉回：让展开动画继续播完，只清理拖动状态
+            card.translationY = 0f
+            card.translationZ = dp(3).toFloat()
+            card.scaleX = 1f
+            card.scaleY = 1f
+            hideDeleteButton()
+            dragCard = null
+            dragEdit = null
+            dragId = 0L
+            pendingCardId = 0L
+            armedDelete = false
+            pendingDelete = false
+            lastTargetIndex = -1
+            shiftDelta.clear()
+            dragMode = MODE_NONE
             return
         }
         val targetIndex = targetIndexFor(card)
@@ -641,6 +665,7 @@ class NotesController(
         pendingCardId = 0L
         armedDelete = false
         pendingDelete = false
+        dragMode = MODE_NONE
         hideDeleteButton()
     }
 
@@ -741,5 +766,11 @@ class NotesController(
             }
             from = end
         }
+    }
+
+    companion object {
+        private const val MODE_NONE = 0
+        private const val MODE_SWIPE = 1     // 左滑卷纸露出删除键
+        private const val MODE_REORDER = 2   // 长按上下拖动排序
     }
 }
