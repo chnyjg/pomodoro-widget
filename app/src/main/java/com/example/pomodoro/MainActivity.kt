@@ -10,6 +10,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -85,6 +86,7 @@ class MainActivity : AppCompatActivity() {
     private var paraOverlay: FrameLayout? = null
     private var paraCardTop = 0f
     private var paraCardH = 0
+    private var paraLockedY = 0f
     private var paraDragText = ""
     private var paraInsertIndex = 0
     private var paraDeleteBtn: TextView? = null
@@ -669,12 +671,11 @@ class MainActivity : AppCompatActivity() {
         val r = paraRanges(s).firstOrNull { offset in it } ?: return
         val lineStart = layout.getLineForOffset(r.first)
         val lineEnd = layout.getLineForOffset(r.last.coerceAtLeast(r.first))
-        val top = layout.getLineTop(lineStart)
-        var bottom = layout.getLineBottom(lineEnd)
-        // 段尾换行行带 1.5 倍段间距（多补的 descent），纸片不带这段空白，只裁文字本身
-        if (r.last + 1 < s.length && s[r.last + 1] == '\n') {
-            bottom = (bottom - paraGapPx()).coerceAtLeast(top + 1)
-        }
+        // 按字形上下沿裁切，只包含文字本身：不带行距、也不带段与段之间的 1.5 倍空白
+        val fmInt = etNote.paint.fontMetricsInt
+        val pad = dp(3)
+        val top = (layout.getLineBaseline(lineStart) + fmInt.ascent - pad).coerceAtLeast(0)
+        val bottom = layout.getLineBaseline(lineEnd) + fmInt.descent + pad
         val h = (bottom - top).coerceAtLeast(1)
         val w = etNote.width
         if (w <= 0) return
@@ -750,21 +751,25 @@ class MainActivity : AppCompatActivity() {
         val card = paraCard ?: return
         val dx = ev.rawX - paraDownX
         val dy = ev.rawY - paraDownY
-        card.translationY = dy
         val threshold = dp(56).toFloat()
         if (dx < -threshold) {
             if (!paraArmedDelete) {
                 paraArmedDelete = true
+                paraLockedY = card.translationY
                 showParaDeleteButton()
             }
-            card.translationX = dx.coerceAtLeast(-dp(96).toFloat())
+            // 左滑删除：纸片左端和上下位置都不动，只从右侧逐渐裁掉文字，露出右侧删除键
+            card.translationY = paraLockedY
+            val visibleW = (card.width + dx).toInt().coerceIn(dp(24), card.width)
+            card.clipBounds = Rect(0, 0, visibleW, card.height)
             positionParaDeleteButton()
         } else {
             if (paraArmedDelete) {
                 paraArmedDelete = false
                 hideParaDeleteButton()
+                card.clipBounds = null
             }
-            card.translationX = 0f
+            card.translationY = dy
             paraInsertIndex = insertionIndexAtCard()
         }
     }
@@ -927,8 +932,10 @@ class MainActivity : AppCompatActivity() {
         val card = paraCard ?: return
         paraPending = false
         hideParaDeleteButton()
+        card.clipBounds = null
+        card.translationX = 0f
         val targetY = paraSlotTranslationY(paraInsertIndex)
-        card.animate().translationX(0f).translationY(targetY).scaleX(1f).scaleY(1f)
+        card.animate().translationY(targetY).scaleX(1f).scaleY(1f)
             .setDuration(150).withEndAction {
                 insertDraggedPara(paraInsertIndex)
                 removeParaCard()
