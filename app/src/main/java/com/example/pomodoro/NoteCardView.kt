@@ -149,22 +149,14 @@ class NoteCardView(context: Context) : FrameLayout(context) {
         }
     }
 
-    /** 在可见区域右边缘画卷起的纸卷：整高圆柱侧壁（平视看不到上下端面）+ 滚动纤维纹理 + 左侧投影 */
+    /** 在可见区域右边缘画卷起的纸卷：整高圆柱侧壁（平视看不到上下端面）+ 滚动纤维纹理；光从上方打来，阴影只藏在卷筒下部 */
     private fun drawRoll(canvas: Canvas, w: Float) {
         val f = rollFraction
         if (f <= 0.01f || w <= 0f) return
         val h = height.toFloat()
         if (h <= 0f) return
         val rollW = 22f * density * f
-        val shadowW = 11f * density * f
         val left = (w - rollW).coerceAtLeast(0f)
-
-        // 卷起部分投在纸面上的阴影（左侧）
-        rollShadowPaint.shader = LinearGradient(
-            left - shadowW, 0f, left, 0f,
-            0x00000000, 0x3A000000, Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(left - shadowW, 0f, left, h, rollShadowPaint)
 
         val dark = blend(bgColor, 0xFF000000.toInt(), 0.17f)
         val mid = blend(bgColor, 0xFF000000.toInt(), 0.02f)
@@ -201,6 +193,14 @@ class NoteCardView(context: Context) : FrameLayout(context) {
             y += step
             i++
         }
+
+        // 阴影藏在卷筒下部：底部由透明渐暗，左侧不再投出强阴影
+        val bottomShadow = (10f * density).coerceAtMost(h * 0.35f)
+        rollShadowPaint.shader = LinearGradient(
+            0f, h - bottomShadow, 0f, h,
+            0x00000000, 0x3A000000, Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(left, h - bottomShadow, w, h, rollShadowPaint)
 
         // 左侧卷口厚度线
         val rx = rollW / 2f
