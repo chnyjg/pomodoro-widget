@@ -11,7 +11,6 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
@@ -33,14 +32,8 @@ class ExerciseConfigActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btn_add).setOnClickListener {
             val name = findViewById<EditText>(R.id.et_name).text.toString().trim()
-            if (name.isEmpty()) {
-                Toast.makeText(this, "请先填动作名称", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            if (exercises.any { it.name == name }) {
-                Toast.makeText(this, "「$name」已经在列表里了", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
+            if (name.isEmpty()) return@setOnClickListener
+            if (exercises.any { it.name == name }) return@setOnClickListener
             val unit = WorkoutStore.UNITS[spinner.selectedItemPosition.coerceIn(0, WorkoutStore.UNITS.size - 1)]
             val weight = findViewById<EditText>(R.id.et_weight).text.toString().trim()
                 .toIntOrNull()?.coerceAtLeast(0) ?: 0
@@ -108,7 +101,6 @@ class ExerciseConfigActivity : AppCompatActivity() {
             setSelection(WorkoutStore.UNITS.indexOf(e.unit).coerceAtLeast(0))
         }
         val etWeight = EditText(this).apply {
-            hint = "负重重量 kg（自重留空）"
             inputType = InputType.TYPE_CLASS_NUMBER
             setText(if (e.weight > 0) e.weight.toString() else "")
         }

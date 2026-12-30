@@ -8,7 +8,6 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 
 /** 某天的运动明细：当天番茄数、本周汇总、当天每一组的动作与量，可删除或补录 */
@@ -39,14 +38,7 @@ class WorkoutDayActivity : AppCompatActivity() {
                     setTextColor(0xFF333333.toInt())
                     setPadding(0, 0, 0, 6)
                 })
-                if (s.totals.isEmpty()) {
-                    addView(TextView(context).apply {
-                        text = if (s.groupCount > 0) "本周记录了 ${s.groupCount} 组，均未填动作量"
-                               else "本周还没有运动记录"
-                        textSize = 13f
-                        setTextColor(0xFF888888.toInt())
-                    })
-                } else {
+                if (s.totals.isNotEmpty()) {
                     for (it in s.totals) {
                         addView(TextView(context).apply {
                             val w = if (it.weight > 0) " ${it.weight}kg" else ""
@@ -123,7 +115,6 @@ class WorkoutDayActivity : AppCompatActivity() {
                         textSize = 12f
                         setOnClickListener {
                             WorkoutStore.deleteGroup(prefs, g.id)
-                            Toast.makeText(this@WorkoutDayActivity, "已删除第 ${idx + 1} 组", Toast.LENGTH_SHORT).show()
                             recreate()
                         }
                     })

@@ -161,14 +161,5 @@
         android:orientation="vertical"
         android:layout_marginTop="10dp" />
 
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:text="提示：🍅 是番茄数，💪 是运动组数。点某天可看当天每一组的动作与量，也能补录。"
-        android:textSize="12sp"
-        android:textColor="#888"
-        android:layout_marginTop="6dp" />
-
 </LinearLayout>
 </ScrollView>

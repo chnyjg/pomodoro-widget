@@ -17,7 +17,6 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.Switch
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -141,11 +140,7 @@ class MainActivity : AppCompatActivity() {
         etAuth.setText(prefs.getString("backupAuth", ""))
         findViewById<Button>(R.id.btn_backup_now).setOnClickListener {
             saveEmailFields()
-            if (!EmailBackup.isConfigured(prefs)) {
-                Toast.makeText(this, "请先填写邮箱地址和授权码", Toast.LENGTH_SHORT).show()
-            } else {
-                runEmailSync(force = true)
-            }
+            if (EmailBackup.isConfigured(prefs)) runEmailSync(force = true)
         }
 
         refreshButton()
@@ -174,10 +169,7 @@ class MainActivity : AppCompatActivity() {
 
     /** 后台执行邮箱同步：先拉取邮箱最新备份补回本地缺失，再发送当天备份（每天一封） */
     private fun runEmailSync(force: Boolean) {
-        if (syncRunning) {
-            Toast.makeText(this, "邮箱同步进行中…", Toast.LENGTH_SHORT).show()
-            return
-        }
+        if (syncRunning) return
         if (!EmailBackup.isConfigured(prefs)) return
         syncRunning = true
         Thread {
@@ -186,7 +178,6 @@ class MainActivity : AppCompatActivity() {
                 syncRunning = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (res.merged) reloadSettingsFromPrefs()   // 补回了数据：刷新界面并把内存值对齐，避免保存时用旧值覆盖
-                Toast.makeText(this, res.message, Toast.LENGTH_LONG).show()
             }
         }.start()
     }
@@ -209,13 +200,6 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.tv_today).text = todayCount.toString()
     }
 
-    /** 当前系统闹钟音量百分比文本 */
-    private fun alarmVolPercent(am: AudioManager): String {
-        val cur = am.getStreamVolume(AudioManager.STREAM_ALARM)
-        val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-        return if (max > 0) "${cur * 100 / max}%" else "0%"
-    }
-
     /** 试听响铃时拦截音量键，改为调系统「闹钟音量」，按音量键就能直接听到铃声变大变小 */
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (::preview.isInitialized && preview.isRunning && previewingRing &&
@@ -224,7 +208,6 @@ class MainActivity : AppCompatActivity() {
             val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
             val dir = if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
             am.adjustStreamVolume(AudioManager.STREAM_ALARM, dir, AudioManager.FLAG_SHOW_UI)
-            Toast.makeText(this, "铃声音量（系统闹钟音量）：${alarmVolPercent(am)}", Toast.LENGTH_SHORT).show()
             return true
         }
         return super.onKeyDown(keyCode, event)
@@ -243,12 +226,10 @@ class MainActivity : AppCompatActivity() {
         if (preview.isRunning && previewingRing) {
             preview.stop()
             previewingRing = false
-            Toast.makeText(this, "已停止试听", Toast.LENGTH_SHORT).show()
             return
         }
         previewingRing = true
         preview.startRing()
-        Toast.makeText(this, "试听：响铃 1 次（按音量键调铃声大小，再点一次停止）", Toast.LENGTH_SHORT).show()
     }
 
     private fun hasOverlay() = Settings.canDrawOverlays(this)
@@ -298,7 +279,6 @@ class MainActivity : AppCompatActivity() {
             && !prefs.getBoolean("dndGuideShown", false)
         ) {
             prefs.edit().putBoolean("dndGuideShown", true).apply()
-            Toast.makeText(this, "如需静音/勿扰时也提醒，请在设置中授权本应用「修改勿扰设置」", Toast.LENGTH_LONG).show()
             try { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) } catch (_: Exception) {}
         }
 

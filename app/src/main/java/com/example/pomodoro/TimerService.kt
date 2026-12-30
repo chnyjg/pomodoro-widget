@@ -33,7 +33,6 @@ import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.RemoteViews
 import android.widget.TextView
-import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import kotlin.math.abs
 
@@ -190,10 +189,6 @@ class TimerService : Service() {
             startForeground(NOTIF_ID, buildNotification())
         } catch (e: Exception) {
             Log.e("Pomodoro", "startForeground 失败（可能缺少通知权限）", e)
-            // 无通知权限时前台服务会被系统杀死：提示用户授权，避免悬浮窗莫名消失
-            try {
-                Toast.makeText(this, "请授予通知权限，否则番茄钟可能后台被系统停止", Toast.LENGTH_LONG).show()
-            } catch (_: Exception) {}
         }
         when (intent?.action) {
             ACTION_TOGGLE -> toggle()

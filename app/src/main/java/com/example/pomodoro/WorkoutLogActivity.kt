@@ -15,7 +15,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import kotlin.math.roundToInt
@@ -55,7 +54,6 @@ class WorkoutLogActivity : AppCompatActivity() {
     private lateinit var detailList: LinearLayout
     private lateinit var tvActiveName: TextView
     private lateinit var tvActiveCum: TextView
-    private lateinit var tvHint: TextView
     private lateinit var tagList: LinearLayout
 
     private val values = LinkedHashMap<String, Float>()      // 动作名 -> 本次值（个/总秒数/分钟数）
@@ -103,23 +101,18 @@ class WorkoutLogActivity : AppCompatActivity() {
         pinnedOrder.addAll(recordedToday)
         tagList = findViewById(R.id.tag_list)
         val btnSave = findViewById<Button>(R.id.btn_save_group)
-        val tvEmpty = findViewById<TextView>(R.id.tv_empty)
         wheelContainer = findViewById(R.id.wheel_container)
         detailScroll = findViewById(R.id.detail_scroll)
         detailList = findViewById(R.id.detail_list)
         tvActiveName = findViewById(R.id.tv_active_name)
         tvActiveCum = findViewById(R.id.tv_active_cum)
-        tvHint = findViewById(R.id.tv_hint)
         // 返回：不保存，按来源返回桌面（悬浮窗进入）或上一页（设置页/当天明细）
         findViewById<Button>(R.id.btn_back).setOnClickListener { returnToOrigin() }
 
         findViewById<TextView>(R.id.tv_title).text =
             if (date == TimerService.todayStr()) "记录本组运动" else "补录运动"
-        findViewById<TextView>(R.id.tv_subtitle).text =
-            "$date · 点左侧动作输入本次量，再点一次看今日每组明细"
 
         if (exercises.isEmpty()) {
-            tvEmpty.visibility = TextView.VISIBLE
             findViewById<View>(R.id.wheel_area).visibility = TextView.GONE
             btnSave.text = "去添加动作"
             btnSave.setOnClickListener {
@@ -337,16 +330,7 @@ class WorkoutLogActivity : AppCompatActivity() {
             detailList.addView(row)
         }
 
-        if (idx == 0) {
-            val tv = TextView(this).apply {
-                text = "今天还没有记录「$name」\n滑好数值点「保存这一组」后，这里会按组列出"
-                textSize = 13f
-                setTextColor(0xFF888888.toInt())
-                gravity = Gravity.CENTER
-                setPadding(0, (dp * 24).toInt(), 0, (dp * 8).toInt())
-            }
-            detailList.addView(tv)
-        } else {
+        if (idx > 0) {
             val tvSum = TextView(this).apply {
                 text = "共 $idx 组 · 合计 ${WorkoutStore.fmtValue(total)} $unit"
                 textSize = 13f
@@ -357,21 +341,7 @@ class WorkoutLogActivity : AppCompatActivity() {
             detailList.addView(tvSum)
         }
 
-        // 本次已填但还没保存的量：单独提示，不算进上面的明细
-        val cur = values[name] ?: 0f
-        if (cur > 0f) {
-            val tvPending = TextView(this).apply {
-                text = "本次已填 ${WorkoutStore.fmtValue(cur)} $unit（未保存，保存后计入第 ${idx + 1} 组）"
-                textSize = 12f
-                setTextColor(0xFFE65100.toInt())
-                gravity = Gravity.CENTER
-                setPadding(0, (dp * 8).toInt(), 0, 0)
-            }
-            detailList.addView(tvPending)
-        }
-
         tvActiveCum.text = "今日已记 ${WorkoutStore.fmtValue(total)} $unit · 共 $idx 组"
-        tvHint.text = "点某一组可直接改数值 · 再点一次「$name」返回滚轮输入"
     }
 
     /** 点击明细里的某一组：弹键盘修改该组数值，确定后写回记录并刷新明细与今日累计 */
@@ -385,7 +355,6 @@ class WorkoutLogActivity : AppCompatActivity() {
             setSelection(text.length)
             textSize = 20f
             gravity = Gravity.CENTER
-            hint = "单位：${item.unit}"
             setPadding(0, (dp * 8).toInt(), 0, (dp * 8).toInt())
         }
         val box = FrameLayout(this).apply {
@@ -408,18 +377,12 @@ class WorkoutLogActivity : AppCompatActivity() {
             }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val v = edit.text.toString().trim().toFloatOrNull()
-                if (v == null || v <= 0f) {
-                    Toast.makeText(this, "请输入大于 0 的数字", Toast.LENGTH_SHORT).show()
-                    return@setOnClickListener
-                }
+                if (v == null || v <= 0f) return@setOnClickListener
                 if (WorkoutStore.updateItemValue(prefs, group.id, item.name, v)) {
                     baseTotals.clear()
                     baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
                     refreshAllTags()
                     refreshDetail()
-                    Toast.makeText(this, "已改为 ${WorkoutStore.fmtValue(v)} ${item.unit}", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(this, "没找到这一组记录", Toast.LENGTH_SHORT).show()
                 }
                 dialog.dismiss()
             }
@@ -435,7 +398,6 @@ class WorkoutLogActivity : AppCompatActivity() {
     ) {
         AlertDialog.Builder(this)
             .setTitle("删除这一组？")
-            .setMessage("将删除 ${group.time} 这组里的「${item.name} ${WorkoutStore.fmtValue(item.value)} ${item.unit}」，删除后无法恢复。")
             .setNegativeButton("取消", null)
             .setPositiveButton("删除") { _, _ ->
                 if (WorkoutStore.removeItemFromGroup(prefs, group.id, item.name)) {
@@ -443,9 +405,6 @@ class WorkoutLogActivity : AppCompatActivity() {
                     baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
                     refreshAllTags()
                     refreshDetail()
-                    Toast.makeText(this, "已删除这一组", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(this, "没找到这一组记录", Toast.LENGTH_SHORT).show()
                 }
                 editDialog.dismiss()
             }
@@ -486,7 +445,7 @@ class WorkoutLogActivity : AppCompatActivity() {
             gravity = Gravity.END
         }
         val tvTime = TextView(this).apply {
-            text = if (time.isNotEmpty()) "$time · 点改" else "点此修改"
+            text = time
             textSize = 11f
             setTextColor(0xFF999999.toInt())
             gravity = Gravity.END
@@ -568,7 +527,6 @@ class WorkoutLogActivity : AppCompatActivity() {
         tvActiveCum.text = if (cur > 0f)
             "今日已记 ${WorkoutStore.fmtValue(saved)} $unit · 保存后 ${WorkoutStore.fmtValue(saved + cur)} $unit"
         else "今日已记 ${WorkoutStore.fmtValue(saved)} $unit"
-        tvHint.text = "上下滑动选本次 · 0 表示没做 · 再点动作看今日明细"
     }
 
     private fun tagBg(selected: Boolean, bgColor: Int) = GradientDrawable().apply {
@@ -598,12 +556,6 @@ class WorkoutLogActivity : AppCompatActivity() {
         }
         // 允许 0 保存：未填动作量时也记一组（空组）
         WorkoutStore.addGroup(prefs, date, WorkoutStore.nowTime(), items)
-        Toast.makeText(
-            this,
-            if (items.isEmpty()) "已记录一组（未填动作量），可继续记录下一组"
-            else "已记录一组（${items.size} 个动作），可继续记录下一组",
-            Toast.LENGTH_SHORT
-        ).show()
         // 保存后留在本页继续录下一组（一次休息常做多个动作）：
         // 重算「今日已记」，把刚保存的动作本次值清零；其余动作保留预填值，点选时仍恢复上次值
         baseTotals.clear()
