@@ -106,7 +106,7 @@ class NoteCardView(context: Context) : FrameLayout(context) {
         }
     }
 
-    /** 在可见区域右边缘画卷起的纸卷：哑光圆柱侧壁 + 上下椭圆端面（卷口纸层）+ 滚动纤维纹理 + 左侧投影 */
+    /** 在可见区域右边缘画卷起的纸卷：整高圆柱侧壁（平视看不到上下端面）+ 滚动纤维纹理 + 左侧投影 */
     private fun drawRoll(canvas: Canvas, w: Float) {
         val f = rollFraction
         if (f <= 0.01f || w <= 0f) return
@@ -123,13 +123,11 @@ class NoteCardView(context: Context) : FrameLayout(context) {
         )
         canvas.drawRect(left - shadowW, 0f, left, h, rollShadowPaint)
 
-        val rx = rollW / 2f
-        val ry = (rollW * 0.24f).coerceAtMost(h * 0.2f)
         val dark = blend(bgColor, 0xFF000000.toInt(), 0.17f)
         val mid = blend(bgColor, 0xFF000000.toInt(), 0.02f)
         val dark2 = blend(bgColor, 0xFF000000.toInt(), 0.21f)
 
-        // 圆柱侧壁：横向暗-中-暗渐变（哑光，无白色高光）
+        // 圆柱侧壁：整高横向暗-中-暗渐变（哑光，无白色高光；不画端面椭圆，避免露出卡片底色的小三角）
         rollPaint.shader = LinearGradient(
             left, 0f, w, 0f,
             intArrayOf(dark, mid, mid, dark2),
@@ -137,7 +135,7 @@ class NoteCardView(context: Context) : FrameLayout(context) {
             Shader.TileMode.CLAMP
         )
         rollPaint.style = Paint.Style.FILL
-        canvas.drawRect(left, ry, w, h - ry, rollPaint)
+        canvas.drawRect(left, 0f, w, h, rollPaint)
         rollPaint.shader = null
 
         // 纸张纤维纹理：随卷起进度滚动，像纸在卷动
@@ -146,9 +144,9 @@ class NoteCardView(context: Context) : FrameLayout(context) {
         rollPaint.color = blend(bgColor, 0xFF000000.toInt(), 0.06f)
         val step = 5f * density
         val scroll = (f * step * 3f) % step
-        var y = ry + scroll
-        var i = (scroll / step).toInt()
-        while (y < h - ry) {
+        var y = scroll
+        var i = 0
+        while (y < h) {
             val frac = ((i * 37) % 11) / 11f
             val startFrac = 0.10f + 0.22f * frac
             val endFrac = 0.68f + 0.22f * (((i * 53) % 7) / 7f)
@@ -161,29 +159,10 @@ class NoteCardView(context: Context) : FrameLayout(context) {
             i++
         }
 
-        // 上下椭圆端面（卷口横截面）：填充略暗 + 轮廓线 + 内圈纸层
-        val faceColor = blend(bgColor, 0xFF000000.toInt(), 0.10f)
-        val faceEdge = blend(bgColor, 0xFF000000.toInt(), 0.22f)
-        val innerEdge = blend(bgColor, 0xFF000000.toInt(), 0.15f)
-        for (top in booleanArrayOf(true, false)) {
-            val topY = if (top) 0f else h - ry * 2f
-            rollRect.set(left, topY, w, topY + ry * 2f)
-            rollPaint.style = Paint.Style.FILL
-            rollPaint.color = faceColor
-            canvas.drawOval(rollRect, rollPaint)
-            rollPaint.style = Paint.Style.STROKE
-            rollPaint.strokeWidth = 1f * density
-            rollPaint.color = faceEdge
-            canvas.drawOval(rollRect, rollPaint)
-            // 内圈：卷起来的纸层
-            rollRect.inset(rx * 0.42f, ry * 0.42f)
-            rollPaint.color = innerEdge
-            canvas.drawOval(rollRect, rollPaint)
-        }
-
         // 左侧卷口厚度线
+        val rx = rollW / 2f
         rollPaint.color = blend(bgColor, 0xFF000000.toInt(), 0.13f)
-        canvas.drawLine(left + rx * 0.9f, ry, left + rx * 0.9f, h - ry, rollPaint)
+        canvas.drawLine(left + rx * 0.9f, 0f, left + rx * 0.9f, h, rollPaint)
         rollPaint.style = Paint.Style.FILL
     }
 
