@@ -471,7 +471,8 @@ class NotesController(
             if (armedDelete) {
                 armedDelete = false
                 hideDeleteButton()
-                (card as? NoteCardView)?.visibleWidth = -1f
+                // 往右拉回：卷起的纸卷平滑展开（短缓动），不再瞬间复原
+                (card as? NoteCardView)?.animateUnroll(200)
             }
             card.translationY = dy
             // 其他便签纸自动让位：在目标位置空出一块空间，提示可以松手放下
@@ -483,6 +484,7 @@ class NotesController(
     private fun applyDeleteClip(card: FrameLayout, cut: Float) {
         val visibleW = (card.width - cut).coerceAtLeast(dp(24).toFloat())
         val nc = card as? NoteCardView ?: return
+        nc.cancelUnroll()
         nc.visibleWidth = visibleW
         nc.rollFraction = (cut / deleteCutMax()).coerceIn(0f, 1f)
     }
@@ -621,7 +623,11 @@ class NotesController(
             card.translationZ = dp(3).toFloat()
             card.scaleX = 1f
             card.scaleY = 1f
-            (card as? NoteCardView)?.visibleWidth = -1f
+            (card as? NoteCardView)?.let {
+                it.cancelUnroll()
+                it.visibleWidth = -1f
+                it.rollFraction = 0f
+            }
         }
         // 让位的其他纸归位
         for (id in shiftDelta.keys) {
@@ -640,8 +646,20 @@ class NotesController(
 
     private fun cancelPendingDelete() {
         if (!pendingDelete) return
-        resetDragState()
-        renderAll()
+        val card = dragCard
+        val nc = card as? NoteCardView
+        pendingDelete = false
+        pendingCardId = 0L
+        armedDelete = false
+        hideDeleteButton()
+        if (card != null && card.isAttachedToWindow && nc != null && nc.visibleWidth >= 0f) {
+            // 点击恢复原状：卷起的纸卷先平滑展开，再清理状态
+            nc.animateUnroll(180) {
+                if (!dragging && !pendingDelete && dragCard === card) resetDragState()
+            }
+        } else {
+            resetDragState()
+        }
     }
 
     private fun deletePaper(id: Long) {

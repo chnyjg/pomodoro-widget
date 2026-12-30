@@ -1,5 +1,8 @@
 package com.example.pomodoro
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -11,6 +14,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.view.View
 import android.view.ViewOutlineProvider
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 
 /**
@@ -60,6 +64,45 @@ class NoteCardView(context: Context) : FrameLayout(context) {
     private val path = Path()
     private val rect = RectF()
     private val rollRect = RectF()
+    private var unrollAnimator: ValueAnimator? = null
+
+    /** 松手回弹：把卷起的纸卷在 duration 毫秒内平滑展开回完整便签 */
+    fun animateUnroll(duration: Long = 180L, onEnd: (() -> Unit)? = null) {
+        val startW = effectiveWidth()
+        val startF = rollFraction
+        if (startW >= width.toFloat() && startF <= 0f) {
+            onEnd?.invoke()
+            return
+        }
+        unrollAnimator?.cancel()
+        val fullW = width.toFloat()
+        val anim = ValueAnimator.ofFloat(0f, 1f)
+        anim.duration = duration
+        anim.interpolator = DecelerateInterpolator()
+        anim.addUpdateListener { a ->
+            val t = a.animatedValue as Float
+            visibleWidth = startW + (fullW - startW) * t
+            rollFraction = startF * (1f - t)
+        }
+        anim.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                if (unrollAnimator === anim) {
+                    unrollAnimator = null
+                    visibleWidth = -1f
+                    rollFraction = 0f
+                    onEnd?.invoke()
+                }
+            }
+        })
+        unrollAnimator = anim
+        anim.start()
+    }
+
+    /** 取消展开动画（手指再次左滑时立即跟随） */
+    fun cancelUnroll() {
+        unrollAnimator?.cancel()
+        unrollAnimator = null
+    }
 
     init {
         setWillNotDraw(false)
