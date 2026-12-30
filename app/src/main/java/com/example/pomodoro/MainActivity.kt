@@ -374,6 +374,16 @@ class MainActivity : AppCompatActivity() {
         onBack = { goHome() }
     )
 
+    /** 浏览器式标签：上部两角圆角、下边平直，选中色与内容区背景同色 #f0f0f2 */
+    private fun tabBg(selected: Boolean): GradientDrawable {
+        val r = dp(8).toFloat()
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            setColor(Color.parseColor(if (selected) "#f0f0f2" else "#dadade"))
+        }
+    }
+
     private fun initTabs() {
         activeTab = prefs.getInt("activeTab", 0).coerceIn(0, 2)
         val tabViews = listOf(
@@ -398,7 +408,7 @@ class MainActivity : AppCompatActivity() {
         )
         for (i in tabViews.indices) {
             val sel = i == index
-            tabViews[i].setBackgroundColor(if (sel) Color.WHITE else Color.TRANSPARENT)
+            tabViews[i].background = tabBg(sel)
             tabViews[i].setTypeface(null, if (sel) Typeface.BOLD else Typeface.NORMAL)
             tabViews[i].setTextColor(if (sel) Color.parseColor("#1a1a1a") else Color.parseColor("#777777"))
             pageViews[i].visibility = if (sel) View.VISIBLE else View.GONE
