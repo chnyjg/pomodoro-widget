@@ -116,12 +116,12 @@ class WorkoutLogController(
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
         }
         wheelMinute = WheelPicker(ctx).apply {
-            minValue = 0; maxValue = MAX_MINUTE; unit = "分"
+            minValue = 0; maxValue = MAX_MINUTE; unit = "'"
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
                 .apply { marginEnd = (4 * ctx.resources.displayMetrics.density).toInt() }
         }
         wheelSecond = WheelPicker(ctx).apply {
-            minValue = 0; maxValue = SEC_INDEX_MAX; step = 5; unit = "秒"
+            minValue = 0; maxValue = SEC_INDEX_MAX; step = 5; unit = "''"
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
         }
         wheelContainer.addView(wheelSingle)
@@ -326,7 +326,7 @@ class WorkoutLogController(
             val step = if (name in STEP5_EXERCISES) 5 else 1
             wheelSingle.step = step
             wheelSingle.maxValue = MAX_VALUE / step
-            wheelSingle.unit = unit
+            wheelSingle.unit = WorkoutStore.displayUnit(unit)
             val idx = (v / step).roundToInt().coerceIn(0, wheelSingle.maxValue)
             values[name] = (idx * step).toFloat()
             wheelSingle.setValue(idx)
@@ -358,8 +358,8 @@ class WorkoutLogController(
             total += item.value
             val row = buildDetailRow(
                 title = "第 $idx 组",
-                value = if (item.weight > 0) "${item.weight}${item.weightUnit} · ${WorkoutStore.fmtValue(item.value)} ${item.unit}"
-                        else "${WorkoutStore.fmtValue(item.value)} ${item.unit}",
+                value = if (item.weight > 0) "${WorkoutStore.fmtWeight(item.weight, item.weightUnit)} · ${WorkoutStore.fmtAmount(item.value, item.unit)}"
+                        else WorkoutStore.fmtAmount(item.value, item.unit),
                 time = g.time,
                 dp = dp
             )
@@ -369,7 +369,7 @@ class WorkoutLogController(
 
         if (idx > 0) {
             val tvSum = TextView(ctx).apply {
-                text = "共 $idx 组 · 合计 ${WorkoutStore.fmtValue(total)} $unit"
+                text = "共 $idx 组 · 合计 ${WorkoutStore.fmtAmount(total, unit)}"
                 textSize = 13f
                 setTextColor(0xFF2E7D32.toInt())
                 gravity = Gravity.CENTER
@@ -493,9 +493,10 @@ class WorkoutLogController(
     }
 
     private fun label(name: String): String {
-        val unit = units[name] ?: ""
-        val w = weights[name] ?: 0
-        return if (w > 0) "$name ${w}${weightUnits[name] ?: WorkoutStore.WEIGHT_KG}（$unit）" else "$name（$unit）"
+        val u = WorkoutStore.displayUnit(units[name] ?: "")
+        val w = WorkoutStore.fmtWeight(weights[name] ?: 0, weightUnits[name] ?: WorkoutStore.WEIGHT_KG)
+        val suffix = listOf(w, u).filter { it.isNotEmpty() }.joinToString(" ")
+        return if (suffix.isEmpty()) name else "$name $suffix"
     }
 
     /** 只有今天真正记录过（今日已记 > 0）才算有记录；上次预填值不算 */

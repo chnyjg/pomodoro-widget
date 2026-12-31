@@ -310,6 +310,24 @@ object WorkoutStore {
         else String.format(Locale.US, "%.2f", r).trimEnd('0').trimEnd('.')
     }
 
+    /** 计量单位简写：个不显示，分用一个撇、秒用两个撇，其余（层）照常 */
+    fun displayUnit(unit: String): String = when (unit) {
+        "个" -> ""
+        "分钟" -> "'"
+        "秒" -> "''"
+        else -> unit
+    }
+
+    /** 数值 + 单位，"个"不带单位；如 "20"、'1''、'1'''、"3 层" */
+    fun fmtAmount(v: Float, unit: String): String {
+        val u = displayUnit(unit)
+        return fmtValue(v) + if (u.isEmpty()) "" else " $u"
+    }
+
+    /** 负重 + 单位，中间用不换行空格绑定，避免"9"和"磅"被拆到两行；0 返回空 */
+    fun fmtWeight(weight: Int, weightUnit: String): String =
+        if (weight > 0) "$weight\u00A0$weightUnit" else ""
+
     data class SummaryItem(val name: String, val value: Float, val unit: String, val weight: Int, val weightUnit: String = WEIGHT_KG)
 
     data class WeekSummary(

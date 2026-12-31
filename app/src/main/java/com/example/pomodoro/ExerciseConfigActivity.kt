@@ -73,7 +73,8 @@ class ExerciseConfigActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             row.addView(TextView(this).apply {
-                text = e.unit + if (e.weight > 0) " · ${e.weight}${e.weightUnit}" else ""
+                text = listOf(e.unit, WorkoutStore.fmtWeight(e.weight, e.weightUnit))
+                    .filter { it.isNotEmpty() }.joinToString(" · ")
                 textSize = 13f
                 setTextColor(0xFF666666.toInt())
                 setPadding(0, 0, 8, 0)
