@@ -1,6 +1,13 @@
 package com.example.pomodoro
 
+import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Typeface
+import android.text.Spannable
+import android.text.SpannableStringBuilder
+import android.text.style.AbsoluteSizeSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -327,6 +334,37 @@ object WorkoutStore {
     /** 负重 + 单位：半角括号括起，数字与单位用不换行空格绑定避免拆行；0 返回空，如 "(9磅)" */
     fun fmtWeight(weight: Int, weightUnit: String): String =
         if (weight > 0) "($weight\u00A0$weightUnit)" else ""
+
+    /**
+     * 动作名 + 第二行负重：名称加深加粗，负重小一号，形成字号/字重层次。
+     * tail 追加在第一行末尾（如 " · 今日明细"），同样用名称样式。
+     */
+    fun styledLabel(
+        ctx: Context,
+        name: String,
+        weight: String,
+        tail: String = "",
+        nameColor: Int = 0xFF1A1A1A.toInt(),
+        subColor: Int = 0xFF777777.toInt(),
+        nameSp: Float = 15f,
+        subSp: Float = 12f
+    ): CharSequence {
+        val d = ctx.resources.displayMetrics.density
+        val first = name + tail
+        val sb = SpannableStringBuilder(first)
+        sb.setSpan(StyleSpan(Typeface.BOLD), 0, first.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sb.setSpan(AbsoluteSizeSpan((nameSp * d).toInt()), 0, first.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sb.setSpan(ForegroundColorSpan(nameColor), 0, first.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if (weight.isNotEmpty()) {
+            val start = sb.length
+            sb.append("\n").append(weight)
+            val from = start + 1
+            sb.setSpan(StyleSpan(Typeface.NORMAL), from, sb.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.setSpan(AbsoluteSizeSpan((subSp * d).toInt()), from, sb.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.setSpan(ForegroundColorSpan(subColor), from, sb.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return sb
+    }
 
     data class SummaryItem(val name: String, val value: Float, val unit: String, val weight: Int, val weightUnit: String = WEIGHT_KG)
 

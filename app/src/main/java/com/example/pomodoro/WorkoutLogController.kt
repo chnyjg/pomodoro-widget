@@ -347,7 +347,7 @@ class WorkoutLogController(
         val name = activeName
         val unit = units[name] ?: ""
         val dp = ctx.resources.displayMetrics.density
-        tvActiveName.text = "${label(name)} · 今日明细"
+        tvActiveName.text = label(name, selected = true, tail = " · 今日明细", header = true)
 
         val groups = WorkoutStore.groupsOn(prefs, date)
         var idx = 0
@@ -492,10 +492,22 @@ class WorkoutLogController(
         return row
     }
 
-    /** 动作标签/标题：名称后不带计量单位（撇号只跟在具体时间数值后）；带负重时另起第二行 */
-    private fun label(name: String): String {
+    /** 动作标签/标题：名称加深加粗，负重第二行小一号；名称后不带计量单位（撇号只跟具体时间数值） */
+    private fun label(name: String, selected: Boolean = false, tail: String = "", header: Boolean = false): CharSequence {
         val w = WorkoutStore.fmtWeight(weights[name] ?: 0, weightUnits[name] ?: WorkoutStore.WEIGHT_KG)
-        return if (w.isEmpty()) name else "$name\n$w"
+        return if (header) {
+            WorkoutStore.styledLabel(
+                ctx, name, w, tail,
+                nameColor = 0xFF2E7D32.toInt(), subColor = 0xFF66BB6A.toInt(),
+                nameSp = 18f, subSp = 14f
+            )
+        } else {
+            WorkoutStore.styledLabel(
+                ctx, name, w, tail,
+                nameColor = if (selected) 0xFF144018.toInt() else 0xFF1A1A1A.toInt(),
+                subColor = if (selected) 0xFF2E7D32.toInt() else 0xFF777777.toInt()
+            )
+        }
     }
 
     /** 只有今天真正记录过（今日已记 > 0）才算有记录；上次预填值不算 */
@@ -515,14 +527,13 @@ class WorkoutLogController(
         val selected = name == activeName
         val nameTv = tag.getChildAt(0) as TextView
         val countTv = tag.getChildAt(1) as TextView
-        nameTv.text = label(name)
+        nameTv.text = label(name, selected = selected)
         // 只显示今日已记录的数量，简化成右侧一个数字；今天没做则不显示
         countTv.text = if (saved > 0f) WorkoutStore.fmtValue(saved) else ""
         val idx = if (hasRecord(name)) coloredOrder().indexOf(name) else -1
         val bgColor = if (idx >= 0) PICK_COLORS[idx % PICK_COLORS.size] else 0xFFFFFFFF.toInt()
         tag.background = tagBg(selected, bgColor)
         val fg = if (selected) 0xFF1B5E20.toInt() else 0xFF333333.toInt()
-        nameTv.setTextColor(fg)
         countTv.setTextColor(fg)
     }
 
@@ -532,7 +543,7 @@ class WorkoutLogController(
 
     private fun refreshWheelHeader() {
         if (detailMode) return
-        tvActiveName.text = label(activeName)
+        tvActiveName.text = label(activeName, selected = true, header = true)
         tvActiveCum.visibility = View.GONE
     }
 

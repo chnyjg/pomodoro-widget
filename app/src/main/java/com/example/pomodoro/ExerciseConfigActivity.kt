@@ -69,8 +69,11 @@ class ExerciseConfigActivity : AppCompatActivity() {
             }
             row.addView(TextView(this).apply {
                 val w = WorkoutStore.fmtWeight(e.weight, e.weightUnit)
-                text = if (w.isEmpty()) e.name else "${e.name}\n$w"
-                textSize = 16f
+                text = WorkoutStore.styledLabel(
+                    this@ExerciseConfigActivity, e.name, w,
+                    nameColor = 0xFF1A1A1A.toInt(), subColor = 0xFF777777.toInt(),
+                    nameSp = 16f, subSp = 13f
+                )
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             row.addView(TextView(this).apply {
