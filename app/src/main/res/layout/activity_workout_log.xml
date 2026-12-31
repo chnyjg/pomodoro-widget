@@ -26,6 +26,7 @@
 
         <!-- 左：动作标签列（只有这里可滚动，与右侧滚轮区等高齐平） -->
         <ScrollView
+            android:id="@+id/tag_scroll"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"

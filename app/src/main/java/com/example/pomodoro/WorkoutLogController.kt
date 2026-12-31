@@ -7,7 +7,9 @@ import android.content.SharedPreferences
 import android.graphics.drawable.GradientDrawable
 import android.text.InputType
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -75,6 +77,9 @@ class WorkoutLogController(
     private var addTagBtn: View? = null                       // 末尾「＋ 新增动作」，重排时保持在最后
     private var activeName = ""
     private var detailMode = false                            // true：右侧显示该动作今日每组明细，false：显示滚轮输入
+    private var suppressTagClick = false                      // 滑动经过选中后，抑制这次触摸末尾的点击
+    private var swipeDownY = 0f
+    private var swipeMoved = false
 
     init { setup() }
 
@@ -162,7 +167,53 @@ class WorkoutLogController(
         buildTags(exercises)
         reorderTags()
         select(activeTagOrder().first(), userPick = false)
+        attachTagSwipe()
         btnSave.setOnClickListener { save() }
+    }
+
+    /**
+     * 手指在左侧动作列表上下滑动时，划到哪个动作就把右侧切换到该动作的名称/单位/数值；
+     * 列表本身仍可正常滚动（触达更多动作）。点击语义保留：点别的动作切换，再点当前动作看明细。
+     * 同时挂在 ScrollView 和每个标签上，共用一套状态：DOWN 常被子标签消费，滚动后 MOVE 归 ScrollView，
+     * 两处都能收到事件，避免中途丢手势。
+     */
+    private fun attachTagSwipe() {
+        val scroll = root.findViewById<ScrollView>(R.id.tag_scroll) ?: return
+        scroll.setOnTouchListener { _, ev -> onTagSwipeEvent(ev); false }
+        for (tag in tagViews.values) {
+            tag.setOnTouchListener { _, ev -> onTagSwipeEvent(ev); false }
+        }
+    }
+
+    private fun onTagSwipeEvent(ev: MotionEvent) {
+        val slop = ViewConfiguration.get(ctx).scaledTouchSlop
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                swipeDownY = ev.rawY
+                swipeMoved = false
+                suppressTagClick = false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!swipeMoved && kotlin.math.abs(ev.rawY - swipeDownY) > slop) swipeMoved = true
+                if (swipeMoved) {
+                    val hit = tagNameAtRawY(ev.rawY)
+                    if (hit != null && hit != activeName) select(hit, userPick = false)
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (swipeMoved) suppressTagClick = true
+            }
+        }
+    }
+
+    private fun tagNameAtRawY(rawY: Float): String? {
+        val loc = IntArray(2)
+        for ((name, tag) in tagViews) {
+            if (!tag.isAttachedToWindow) continue
+            tag.getLocationInWindow(loc)
+            if (rawY >= loc[1] && rawY < loc[1] + tag.height) return name
+        }
+        return null
     }
 
     private fun openExerciseConfig() {
@@ -302,6 +353,10 @@ class WorkoutLogController(
 
     /** 点击动作标签：点别的动作切到该动作的滚轮输入；再点一次当前动作，在「输入 / 今日每组明细」之间切换 */
     private fun onTagClick(name: String) {
+        if (suppressTagClick) {
+            suppressTagClick = false
+            return
+        }
         if (name == activeName) {
             if (detailMode) select(name, userPick = false) else showDetail()
         } else {
