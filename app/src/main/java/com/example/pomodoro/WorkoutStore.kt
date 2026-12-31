@@ -20,10 +20,13 @@ import java.util.Locale
 object WorkoutStore {
 
     val UNITS = arrayOf("个", "秒", "分钟", "层")
+    val WEIGHT_UNITS = arrayOf("千克", "磅")
+    const val WEIGHT_KG = "千克"
+    const val WEIGHT_LB = "磅"
 
-    /** weight 为负重（kg），0 表示自重/不设负重 */
-    data class Exercise(val name: String, val unit: String, val weight: Int = 0)
-    data class WorkoutItem(val name: String, val unit: String, val value: Float, val weight: Int = 0)
+    /** weight 为负重数值，weightUnit 为其单位（千克/磅），0 表示自重/不设负重 */
+    data class Exercise(val name: String, val unit: String, val weight: Int = 0, val weightUnit: String = WEIGHT_KG)
+    data class WorkoutItem(val name: String, val unit: String, val value: Float, val weight: Int = 0, val weightUnit: String = WEIGHT_KG)
     data class WorkoutGroup(val id: Long, val date: String, val time: String, val items: List<WorkoutItem>)
 
     private const val KEY_EXERCISES = "exercise_defs"
@@ -55,7 +58,11 @@ object WorkoutStore {
                 val name = o.optString("name", "").trim()
                 val unit = o.optString("unit", "个")
                 val weight = o.optInt("weight", 0).coerceAtLeast(0)
-                if (name.isEmpty()) null else Exercise(name, if (unit in UNITS) unit else "个", weight)
+                val wu = o.optString("weightUnit", WEIGHT_KG)
+                if (name.isEmpty()) null else Exercise(
+                    name, if (unit in UNITS) unit else "个", weight,
+                    if (wu in WEIGHT_UNITS) wu else WEIGHT_KG
+                )
             }
         } catch (_: Exception) {
             emptyList()
@@ -63,7 +70,7 @@ object WorkoutStore {
         // 旧名迁移：靠墙深蹲 -> 靠墙静蹲（动作定义与历史记录一并改，只触发一次）
         if (list.any { it.name == OLD_WALL_SQUAT }) {
             val migrated = list
-                .map { if (it.name == OLD_WALL_SQUAT) Exercise(WALL_SQUAT, it.unit) else it }
+                .map { if (it.name == OLD_WALL_SQUAT) Exercise(WALL_SQUAT, it.unit, it.weight, it.weightUnit) else it }
                 .distinctBy { it.name }
             saveExercises(prefs, migrated)
             renameInLog(prefs, OLD_WALL_SQUAT, WALL_SQUAT)
@@ -74,7 +81,7 @@ object WorkoutStore {
         if (list.any { it.name == PLANK && it.unit != "秒" && it.unit != "分钟" }) {
             val migrated = list.map {
                 if (it.name == PLANK && it.unit != "秒" && it.unit != "分钟")
-                    Exercise(it.name, "秒", it.weight) else it
+                    Exercise(it.name, "秒", it.weight, it.weightUnit) else it
             }
             saveExercises(prefs, migrated)
             return migrated
@@ -115,7 +122,11 @@ object WorkoutStore {
     fun saveExercises(prefs: SharedPreferences, list: List<Exercise>) {
         val arr = JSONArray()
         for (e in list) {
-            arr.put(JSONObject().put("name", e.name).put("unit", e.unit).put("weight", e.weight))
+            arr.put(JSONObject()
+                .put("name", e.name)
+                .put("unit", e.unit)
+                .put("weight", e.weight)
+                .put("weightUnit", e.weightUnit))
         }
         prefs.edit().putString(KEY_EXERCISES, arr.toString()).apply()
     }
@@ -132,8 +143,13 @@ object WorkoutStore {
                     val it = itemsArr.optJSONObject(j) ?: return@itemLoop null
                     val name = it.optString("name", "").trim()
                     val value = it.optDouble("value", 0.0).toFloat()
+                    val wu = it.optString("weightUnit", WEIGHT_KG)
                     if (name.isEmpty() || value <= 0f) null
-                    else WorkoutItem(name, it.optString("unit", "个"), value, it.optInt("weight", 0).coerceAtLeast(0))
+                    else WorkoutItem(
+                        name, it.optString("unit", "个"), value,
+                        it.optInt("weight", 0).coerceAtLeast(0),
+                        if (wu in WEIGHT_UNITS) wu else WEIGHT_KG
+                    )
                 }
                 // 空组也保留：允许 0 保存，计数与明细都要能看到
                 WorkoutGroup(
@@ -160,6 +176,7 @@ object WorkoutStore {
                 .put("name", it.name)
                 .put("unit", it.unit)
                 .put("weight", it.weight)
+                .put("weightUnit", it.weightUnit)
                 .put("value", it.value.toDouble()))
         }
         obj.put("items", itemsArr)
@@ -293,7 +310,7 @@ object WorkoutStore {
         else String.format(Locale.US, "%.2f", r).trimEnd('0').trimEnd('.')
     }
 
-    data class SummaryItem(val name: String, val value: Float, val unit: String, val weight: Int)
+    data class SummaryItem(val name: String, val value: Float, val unit: String, val weight: Int, val weightUnit: String = WEIGHT_KG)
 
     data class WeekSummary(
         val groupCount: Int,
@@ -309,11 +326,13 @@ object WorkoutStore {
         for (g in groups) {
             for (it in g.items) {
                 val prev = acc[it.name]
+                val useCurrent = it.weight > 0
                 acc[it.name] = SummaryItem(
                     name = it.name,
                     value = (prev?.value ?: 0f) + it.value,
                     unit = it.unit,
-                    weight = if (it.weight > 0) it.weight else prev?.weight ?: 0
+                    weight = if (useCurrent) it.weight else prev?.weight ?: 0,
+                    weightUnit = if (useCurrent) it.weightUnit else prev?.weightUnit ?: it.weightUnit
                 )
             }
         }

@@ -41,7 +41,7 @@ class WorkoutDayActivity : AppCompatActivity() {
                 if (s.totals.isNotEmpty()) {
                     for (it in s.totals) {
                         addView(TextView(context).apply {
-                            val w = if (it.weight > 0) " ${it.weight}kg" else ""
+                            val w = if (it.weight > 0) " ${it.weight}${it.weightUnit}" else ""
                             text = "${it.name}$w  ${WorkoutStore.fmtValue(it.value)} ${it.unit}"
                             textSize = 14f
                             setTextColor(0xFF444444.toInt())
@@ -129,7 +129,7 @@ class WorkoutDayActivity : AppCompatActivity() {
                     } else {
                         for (it in g.items) {
                             addView(TextView(this@WorkoutDayActivity).apply {
-                                val w = if (it.weight > 0) " ${it.weight}kg" else ""
+                                val w = if (it.weight > 0) " ${it.weight}${it.weightUnit}" else ""
                                 text = "  ${it.name}$w  ${WorkoutStore.fmtValue(it.value)} ${it.unit}"
                                 textSize = 14f
                                 setTextColor(0xFF444444.toInt())

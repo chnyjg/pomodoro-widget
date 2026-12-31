@@ -59,7 +59,8 @@ class WorkoutLogController(
 
     private val values = LinkedHashMap<String, Float>()      // 动作名 -> 本次值（个/总秒数/分钟数）
     private val units = LinkedHashMap<String, String>()      // 动作名 -> 单位
-    private val weights = HashMap<String, Int>()             // 动作名 -> 负重kg（0 为自重）
+    private val weights = HashMap<String, Int>()             // 动作名 -> 负重数值（0 为自重）
+    private val weightUnits = HashMap<String, String>()      // 动作名 -> 负重单位（千克/磅）
     private val baseTotals = HashMap<String, Float>()        // 动作名 -> 今日已记录合计
     private val tagViews = HashMap<String, LinearLayout>()   // 动作名 -> 标签容器（左名称 / 右今日数量）
     private val pickedOrder = ArrayList<String>()             // 点选/调过的动作，按先后排序（仅用于标签染色顺序）
@@ -106,6 +107,7 @@ class WorkoutLogController(
             values[e.name] = if (prev != null && prev.unit == e.unit) prev.value else 0f
             units[e.name] = e.unit
             weights[e.name] = e.weight
+            weightUnits[e.name] = e.weightUnit
         }
 
         // 滚轮：个数单列 / 时间分+秒两列
@@ -277,6 +279,7 @@ class WorkoutLogController(
             }
             units[e.name] = e.unit
             weights[e.name] = e.weight
+            weightUnits[e.name] = e.weightUnit
         }
         baseTotals.clear()
         baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
@@ -355,7 +358,7 @@ class WorkoutLogController(
             total += item.value
             val row = buildDetailRow(
                 title = "第 $idx 组",
-                value = if (item.weight > 0) "${item.weight}kg · ${WorkoutStore.fmtValue(item.value)} ${item.unit}"
+                value = if (item.weight > 0) "${item.weight}${item.weightUnit} · ${WorkoutStore.fmtValue(item.value)} ${item.unit}"
                         else "${WorkoutStore.fmtValue(item.value)} ${item.unit}",
                 time = g.time,
                 dp = dp
@@ -492,7 +495,7 @@ class WorkoutLogController(
     private fun label(name: String): String {
         val unit = units[name] ?: ""
         val w = weights[name] ?: 0
-        return if (w > 0) "$name ${w}kg（$unit）" else "$name（$unit）"
+        return if (w > 0) "$name ${w}${weightUnits[name] ?: WorkoutStore.WEIGHT_KG}（$unit）" else "$name（$unit）"
     }
 
     /** 只有今天真正记录过（今日已记 > 0）才算有记录；上次预填值不算 */
@@ -551,7 +554,10 @@ class WorkoutLogController(
         val items = mutableListOf<WorkoutStore.WorkoutItem>()
         for (name in names) {
             val v = values[name] ?: 0f
-            if (v > 0f) items.add(WorkoutStore.WorkoutItem(name, units[name] ?: "", v, weights[name] ?: 0))
+            if (v > 0f) items.add(WorkoutStore.WorkoutItem(
+                name, units[name] ?: "", v, weights[name] ?: 0,
+                weightUnits[name] ?: WorkoutStore.WEIGHT_KG
+            ))
         }
         WorkoutStore.addGroup(prefs, date, WorkoutStore.nowTime(), items)
         baseTotals.clear()

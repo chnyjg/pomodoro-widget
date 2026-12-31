@@ -29,15 +29,20 @@ class ExerciseConfigActivity : AppCompatActivity() {
 
         val spinner = findViewById<Spinner>(R.id.spinner_unit)
         spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, WorkoutStore.UNITS)
+        val weightUnitSpinner = findViewById<Spinner>(R.id.spinner_weight_unit)
+        weightUnitSpinner.adapter = weightUnitAdapter()
 
         findViewById<Button>(R.id.btn_add).setOnClickListener {
             val name = findViewById<EditText>(R.id.et_name).text.toString().trim()
             if (name.isEmpty()) return@setOnClickListener
             if (exercises.any { it.name == name }) return@setOnClickListener
             val unit = WorkoutStore.UNITS[spinner.selectedItemPosition.coerceIn(0, WorkoutStore.UNITS.size - 1)]
+            val weightUnit = WorkoutStore.WEIGHT_UNITS[
+                weightUnitSpinner.selectedItemPosition.coerceIn(0, WorkoutStore.WEIGHT_UNITS.size - 1)
+            ]
             val weight = findViewById<EditText>(R.id.et_weight).text.toString().trim()
                 .toIntOrNull()?.coerceAtLeast(0) ?: 0
-            val next = exercises + WorkoutStore.Exercise(name, unit, weight)
+            val next = exercises + WorkoutStore.Exercise(name, unit, weight, weightUnit)
             WorkoutStore.saveExercises(prefs, next)
             render()
             findViewById<EditText>(R.id.et_name).text.clear()
@@ -68,7 +73,7 @@ class ExerciseConfigActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             row.addView(TextView(this).apply {
-                text = e.unit + if (e.weight > 0) " · ${e.weight}kg" else ""
+                text = e.unit + if (e.weight > 0) " · ${e.weight}${e.weightUnit}" else ""
                 textSize = 13f
                 setTextColor(0xFF666666.toInt())
                 setPadding(0, 0, 8, 0)
@@ -90,6 +95,9 @@ class ExerciseConfigActivity : AppCompatActivity() {
         }
     }
 
+    private fun weightUnitAdapter() =
+        ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, WorkoutStore.WEIGHT_UNITS)
+
     /** 编辑已有动作的单位与负重重量（已有动作如"有氧爬楼"可把单位改成"层"） */
     private fun showEditDialog(e: WorkoutStore.Exercise) {
         val container = LinearLayout(this).apply {
@@ -99,6 +107,10 @@ class ExerciseConfigActivity : AppCompatActivity() {
         val spinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@ExerciseConfigActivity, android.R.layout.simple_spinner_dropdown_item, WorkoutStore.UNITS)
             setSelection(WorkoutStore.UNITS.indexOf(e.unit).coerceAtLeast(0))
+        }
+        val weightUnitSpinner = Spinner(this).apply {
+            adapter = weightUnitAdapter()
+            setSelection(WorkoutStore.WEIGHT_UNITS.indexOf(e.weightUnit).coerceAtLeast(0))
         }
         val etWeight = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
@@ -111,12 +123,13 @@ class ExerciseConfigActivity : AppCompatActivity() {
         })
         container.addView(spinner)
         container.addView(TextView(this).apply {
-            text = "负重重量（kg）"
+            text = "负重重量"
             textSize = 13f
             setTextColor(0xFF666666.toInt())
             setPadding(0, 12, 0, 0)
         })
         container.addView(etWeight)
+        container.addView(weightUnitSpinner)
 
         AlertDialog.Builder(this)
             .setTitle(e.name)
@@ -124,9 +137,12 @@ class ExerciseConfigActivity : AppCompatActivity() {
             .setNegativeButton("取消", null)
             .setPositiveButton("保存") { _, _ ->
                 val unit = WorkoutStore.UNITS[spinner.selectedItemPosition.coerceIn(0, WorkoutStore.UNITS.size - 1)]
+                val weightUnit = WorkoutStore.WEIGHT_UNITS[
+                    weightUnitSpinner.selectedItemPosition.coerceIn(0, WorkoutStore.WEIGHT_UNITS.size - 1)
+                ]
                 val weight = etWeight.text.toString().trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
                 val next = exercises.map {
-                    if (it.name == e.name) WorkoutStore.Exercise(it.name, unit, weight) else it
+                    if (it.name == e.name) WorkoutStore.Exercise(it.name, unit, weight, weightUnit) else it
                 }
                 WorkoutStore.saveExercises(prefs, next)
                 render()
