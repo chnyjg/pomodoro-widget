@@ -58,7 +58,7 @@ object WorkoutStore {
             saveExercises(prefs, DEFAULT_EXERCISES)
             return DEFAULT_EXERCISES
         }
-        val list = try {
+        val raw = try {
             val arr = JSONArray(prefs.getString(KEY_EXERCISES, "[]") ?: "[]")
             (0 until arr.length()).mapNotNull { i ->
                 val o = arr.optJSONObject(i) ?: return@mapNotNull null
@@ -74,6 +74,10 @@ object WorkoutStore {
         } catch (_: Exception) {
             emptyList()
         }
+        // 同名动作只保留最后一条定义，位置仍在首次出现处（防御旧数据里的重名项）
+        val list = LinkedHashMap<String, Exercise>().apply {
+            for (e in raw) this[e.name] = e
+        }.values.toList()
         // 旧名迁移：靠墙深蹲 -> 靠墙静蹲（动作定义与历史记录一并改，只触发一次）
         if (list.any { it.name == OLD_WALL_SQUAT }) {
             val migrated = list

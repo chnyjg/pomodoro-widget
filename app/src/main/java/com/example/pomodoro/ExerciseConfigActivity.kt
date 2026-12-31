@@ -35,14 +35,16 @@ class ExerciseConfigActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btn_add).setOnClickListener {
             val name = findViewById<EditText>(R.id.et_name).text.toString().trim()
             if (name.isEmpty()) return@setOnClickListener
-            if (exercises.any { it.name == name }) return@setOnClickListener
             val unit = WorkoutStore.UNITS[spinner.selectedItemPosition.coerceIn(0, WorkoutStore.UNITS.size - 1)]
             val weightUnit = WorkoutStore.WEIGHT_UNITS[
                 weightUnitSpinner.selectedItemPosition.coerceIn(0, WorkoutStore.WEIGHT_UNITS.size - 1)
             ]
             val weight = findViewById<EditText>(R.id.et_weight).text.toString().trim()
                 .toIntOrNull()?.coerceAtLeast(0) ?: 0
-            val next = exercises + WorkoutStore.Exercise(name, unit, weight, weightUnit)
+            val entry = WorkoutStore.Exercise(name, unit, weight, weightUnit)
+            // 同名动作只保留最后一次设置的那一条，原地替换、不新增第二项，位置不变
+            val idx = exercises.indexOfFirst { it.name == name }
+            val next = if (idx >= 0) exercises.toMutableList().also { it[idx] = entry } else exercises + entry
             WorkoutStore.saveExercises(prefs, next)
             render()
             findViewById<EditText>(R.id.et_name).text.clear()
