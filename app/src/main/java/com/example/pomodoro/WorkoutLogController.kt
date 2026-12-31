@@ -35,6 +35,13 @@ class WorkoutLogController(
         private const val MAX_MINUTE = 99   // 时间类分钟上限
         private const val SEC_INDEX_MAX = 11 // 0~55 秒，5 秒一档共 12 档
         private val STEP5_EXERCISES = setOf("健腹轮") // 个数滚轮按 5 一档的动作
+        private const val STEP10_KEYWORD = "俄罗斯转体" // 名称含此关键字的动作按 10 一档
+
+        private fun stepFor(name: String): Int = when {
+            name.contains(STEP10_KEYWORD) -> 10
+            name in STEP5_EXERCISES -> 5
+            else -> 1
+        }
 
         // 今天已记录的动作按点选/记录顺序上不同底色（前两个：淡红 / 淡绿），今天没做的保持白色
         private val PICK_COLORS = intArrayOf(
@@ -323,7 +330,7 @@ class WorkoutLogController(
             wheelMinute.setValue(m.coerceIn(0, MAX_MINUTE))
             wheelSecond.setValue(secIdx.coerceIn(0, SEC_INDEX_MAX))
         } else {
-            val step = if (name in STEP5_EXERCISES) 5 else 1
+            val step = stepFor(name)
             wheelSingle.step = step
             wheelSingle.maxValue = MAX_VALUE / step
             wheelSingle.unit = WorkoutStore.displayUnit(unit)
