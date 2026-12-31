@@ -34,6 +34,7 @@ class WorkoutLogController(
         private const val MAX_VALUE = 999   // 个数类单组上限
         private const val MAX_MINUTE = 99   // 时间类分钟上限
         private const val SEC_INDEX_MAX = 11 // 0~55 秒，5 秒一档共 12 档
+        private val STEP5_EXERCISES = setOf("健腹轮") // 个数滚轮按 5 一档的动作
 
         // 今天已记录的动作按点选/记录顺序上不同底色（前两个：淡红 / 淡绿），今天没做的保持白色
         private val PICK_COLORS = intArrayOf(
@@ -142,7 +143,7 @@ class WorkoutLogController(
         wheelSingle.onValueChanged = { idx ->
             val name = activeName
             if (name.isNotEmpty() && !isTimeUnit(units[name] ?: "")) {
-                values[name] = idx.toFloat()
+                values[name] = (idx * wheelSingle.step).toFloat()
                 if (!pickedOrder.contains(name)) pickedOrder.add(name)
                 refreshAllTags()
                 refreshWheelHeader()
@@ -302,8 +303,13 @@ class WorkoutLogController(
             wheelMinute.setValue(m.coerceIn(0, MAX_MINUTE))
             wheelSecond.setValue(secIdx.coerceIn(0, SEC_INDEX_MAX))
         } else {
+            val step = if (name in STEP5_EXERCISES) 5 else 1
+            wheelSingle.step = step
+            wheelSingle.maxValue = MAX_VALUE / step
             wheelSingle.unit = unit
-            wheelSingle.setValue(v.roundToInt().coerceIn(0, MAX_VALUE))
+            val idx = (v / step).roundToInt().coerceIn(0, wheelSingle.maxValue)
+            values[name] = (idx * step).toFloat()
+            wheelSingle.setValue(idx)
         }
         refreshAllTags()
         refreshWheelHeader()
