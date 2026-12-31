@@ -110,8 +110,13 @@ object WorkoutStore {
         saveExercises(prefs, list)
     }
 
-    /** 改动作的负重单位时，把历史日志里同名动作的单位一并更新；数值快照不动 */
-    fun syncWeightUnitInLog(prefs: SharedPreferences, name: String, weightUnit: String) {
+    /**
+     * 负重单位是动作属性，历史日志里的单位应与当前动作定义一致；数值快照不动。
+     * 只改 weightUnit 字段，改过一次后幂等（无差异不写盘）。
+     */
+    private fun alignWeightUnitsInLog(prefs: SharedPreferences, exercises: List<Exercise>) {
+        val units = exercises.associate { it.name to it.weightUnit }
+        if (units.isEmpty()) return
         try {
             val arr = JSONArray(prefs.getString(KEY_LOG, "[]") ?: "[]")
             var changed = false
@@ -120,10 +125,9 @@ object WorkoutStore {
                 val itemsArr = o.optJSONArray("items") ?: continue
                 for (j in 0 until itemsArr.length()) {
                     val it = itemsArr.optJSONObject(j) ?: continue
-                    if (it.optString("name", "").trim() == name &&
-                        it.optString("weightUnit", WEIGHT_KG) != weightUnit
-                    ) {
-                        it.put("weightUnit", weightUnit)
+                    val want = units[it.optString("name", "").trim()] ?: continue
+                    if (it.optString("weightUnit", WEIGHT_KG) != want) {
+                        it.put("weightUnit", want)
                         changed = true
                     }
                 }
@@ -167,6 +171,7 @@ object WorkoutStore {
     // ---------- 运动日志 ----------
 
     fun loadGroups(prefs: SharedPreferences): List<WorkoutGroup> {
+        alignWeightUnitsInLog(prefs, loadExercises(prefs))
         return try {
             val arr = JSONArray(prefs.getString(KEY_LOG, "[]") ?: "[]")
             (0 until arr.length()).mapNotNull groupLoop@{ i ->

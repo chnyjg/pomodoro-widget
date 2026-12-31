@@ -44,12 +44,8 @@ class ExerciseConfigActivity : AppCompatActivity() {
             val entry = WorkoutStore.Exercise(name, unit, weight, weightUnit)
             // 同名动作只保留最后一次设置的那一条，原地替换、不新增第二项，位置不变
             val idx = exercises.indexOfFirst { it.name == name }
-            val oldUnit = if (idx >= 0) exercises[idx].weightUnit else null
             val next = if (idx >= 0) exercises.toMutableList().also { it[idx] = entry } else exercises + entry
             WorkoutStore.saveExercises(prefs, next)
-            if (oldUnit != null && oldUnit != weightUnit) {
-                WorkoutStore.syncWeightUnitInLog(prefs, name, weightUnit)
-            }
             render()
             findViewById<EditText>(R.id.et_name).text.clear()
             findViewById<EditText>(R.id.et_weight).text.clear()
@@ -155,9 +151,6 @@ class ExerciseConfigActivity : AppCompatActivity() {
                     if (it.name == e.name) WorkoutStore.Exercise(it.name, unit, weight, weightUnit) else it
                 }
                 WorkoutStore.saveExercises(prefs, next)
-                if (e.weightUnit != weightUnit) {
-                    WorkoutStore.syncWeightUnitInLog(prefs, e.name, weightUnit)
-                }
                 render()
             }
             .show()
