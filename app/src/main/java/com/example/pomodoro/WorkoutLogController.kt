@@ -62,8 +62,8 @@ class WorkoutLogController(
     private val weights = HashMap<String, Int>()             // 动作名 -> 负重kg（0 为自重）
     private val baseTotals = HashMap<String, Float>()        // 动作名 -> 今日已记录合计
     private val tagViews = HashMap<String, LinearLayout>()   // 动作名 -> 标签容器（左名称 / 右今日数量）
-    private val pinnedOrder = ArrayList<String>()             // 已固定排位的动作
     private val pickedOrder = ArrayList<String>()             // 本次点选过的动作，按点选先后排序（用于染色）
+    private var addTagBtn: View? = null                       // 末尾「＋ 新增动作」，重排时保持在最后
     private var activeName = ""
     private var detailMode = false                            // true：右侧显示该动作今日每组明细，false：显示滚轮输入
 
@@ -81,21 +81,6 @@ class WorkoutLogController(
         }
 
         val exercises = WorkoutStore.loadExercises(prefs)
-        // 今天已记录的动作排到最前（按当天第一次记录的时间先后），其余动作保持原顺序
-        val recordedToday = ArrayList<String>()
-        for (g in WorkoutStore.groupsOn(prefs, date)) {
-            for (it in g.items) {
-                if (it.value > 0f && !recordedToday.contains(it.name) &&
-                    exercises.any { e -> e.name == it.name }) {
-                    recordedToday.add(it.name)
-                }
-            }
-        }
-        val ordered = ArrayList<WorkoutStore.Exercise>()
-        for (n in recordedToday) exercises.firstOrNull { it.name == n }?.let { ordered.add(it) }
-        for (e in exercises) if (!recordedToday.contains(e.name)) ordered.add(e)
-        // 今天已记录的动作视为已固定排位，之后点选的新动作排到它们后面，不会把已记录项挤走
-        pinnedOrder.addAll(recordedToday)
         tagList = root.findViewById(R.id.tag_list)
         val btnSave = root.findViewById<TextView>(R.id.btn_save_group)
         wheelContainer = root.findViewById(R.id.wheel_container)
@@ -162,8 +147,9 @@ class WorkoutLogController(
         wheelMinute.onValueChanged = onTimeChanged
         wheelSecond.onValueChanged = onTimeChanged
 
-        buildTags(ordered)
-        select(ordered.first().name, userPick = false)
+        buildTags(exercises)
+        reorderTags()
+        select(activeTagOrder().first(), userPick = false)
         btnSave.setOnClickListener { save() }
     }
 
@@ -233,7 +219,47 @@ class WorkoutLogController(
             }
             setOnClickListener { openExerciseConfig() }
         }
+        addTagBtn = addBtn
         tagList.addView(addBtn)
+    }
+
+    /** 当前标签顺序（不含末尾新增按钮） */
+    private fun activeTagOrder(): List<String> {
+        val res = ArrayList<String>()
+        for (i in 0 until tagList.childCount) {
+            val child = tagList.getChildAt(i)
+            if (child === addTagBtn) continue
+            val name = tagViews.entries.firstOrNull { it.value === child }?.key ?: continue
+            res.add(name)
+        }
+        return res
+    }
+
+    /**
+     * 按「今日已记录在上、未记录在下」重排左侧标签：
+     * - 今日有记录的动作排到最前，按当天第一次记录的时间先后
+     * - 没记录的保持原有相对顺序排在下面
+     * 末尾「＋ 新增动作」始终留在最后。
+     */
+    private fun reorderTags() {
+        val current = activeTagOrder()
+        if (current.isEmpty()) return
+        val recordedToday = ArrayList<String>()
+        for (g in WorkoutStore.groupsOn(prefs, date)) {
+            for (it in g.items) {
+                if (it.value > 0f && !recordedToday.contains(it.name) && current.contains(it.name)) {
+                    recordedToday.add(it.name)
+                }
+            }
+        }
+        val ordered = ArrayList<String>()
+        ordered.addAll(recordedToday)
+        for (n in current) if (!ordered.contains(n)) ordered.add(n)
+        if (ordered == current) return
+        val addBtn = addTagBtn
+        tagList.removeAllViews()
+        for (n in ordered) tagViews[n]?.let { tagList.addView(it) }
+        if (addBtn != null) tagList.addView(addBtn)
     }
 
     /** 从动作设置页返回：把新增动作补进本次数据与标签，保留已填的值 */
@@ -251,21 +277,10 @@ class WorkoutLogController(
         }
         baseTotals.clear()
         baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
-        val recordedToday = ArrayList<String>()
-        for (g in WorkoutStore.groupsOn(prefs, date)) {
-            for (it in g.items) {
-                if (it.value > 0f && !recordedToday.contains(it.name) &&
-                    fresh.any { e -> e.name == it.name }) {
-                    recordedToday.add(it.name)
-                }
-            }
-        }
-        val ordered = ArrayList<WorkoutStore.Exercise>()
-        for (n in recordedToday) fresh.firstOrNull { it.name == n }?.let { ordered.add(it) }
-        for (e in fresh) if (!recordedToday.contains(e.name)) ordered.add(e)
-        buildTags(ordered)
+        buildTags(fresh)
+        reorderTags()
         if (activeName.isEmpty() || !fresh.any { it.name == activeName }) {
-            select(ordered.first().name, userPick = false)
+            select(activeTagOrder().first(), userPick = false)
         } else {
             refreshAllTags()
             refreshWheelHeader()
@@ -282,7 +297,6 @@ class WorkoutLogController(
     }
 
     private fun select(name: String, userPick: Boolean = true) {
-        pinTag(name)
         if (userPick && !pickedOrder.contains(name)) pickedOrder.add(name)
         activeName = name
         detailMode = false
@@ -396,6 +410,7 @@ class WorkoutLogController(
                 if (WorkoutStore.updateItemValue(prefs, group.id, item.name, v)) {
                     baseTotals.clear()
                     baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
+                    reorderTags()
                     refreshAllTags()
                     refreshDetail()
                 }
@@ -417,6 +432,7 @@ class WorkoutLogController(
                 if (WorkoutStore.removeItemFromGroup(prefs, group.id, item.name)) {
                     baseTotals.clear()
                     baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
+                    reorderTags()
                     refreshAllTags()
                     refreshDetail()
                 }
@@ -468,20 +484,6 @@ class WorkoutLogController(
         row.addView(left)
         row.addView(right)
         return row
-    }
-
-    private fun pinTag(name: String) {
-        val tag = tagViews[name] ?: return
-        if (pinnedOrder.contains(name)) return
-        val target = pinnedOrder.size
-        val curIdx = tagList.indexOfChild(tag)
-        if (curIdx != target) {
-            val lp = tag.layoutParams
-            tagList.removeView(tag)
-            tagList.addView(tag, target, lp)
-            WorkoutStore.pinExerciseAt(prefs, name, target)
-        }
-        pinnedOrder.add(name)
     }
 
     private fun label(name: String): String {
@@ -548,7 +550,9 @@ class WorkoutLogController(
         WorkoutStore.addGroup(prefs, date, WorkoutStore.nowTime(), items)
         baseTotals.clear()
         baseTotals.putAll(WorkoutStore.dayTotals(prefs, date))
-        // 保存后保留本次填的数值：下一组大概率也是同样的量，不用重新滑回 22
+        // 保存后按「今日已记录在上、未记录在下」重排标签
+        reorderTags()
+        // 保留本次填的数值：下一组大概率也是同样的量，不用重新滑回 22
         pickedOrder.clear()
         select(activeName, userPick = false)
     }
