@@ -110,6 +110,28 @@ object WorkoutStore {
         saveExercises(prefs, list)
     }
 
+    /** 改动作的负重单位时，把历史日志里同名动作的单位一并更新；数值快照不动 */
+    fun syncWeightUnitInLog(prefs: SharedPreferences, name: String, weightUnit: String) {
+        try {
+            val arr = JSONArray(prefs.getString(KEY_LOG, "[]") ?: "[]")
+            var changed = false
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val itemsArr = o.optJSONArray("items") ?: continue
+                for (j in 0 until itemsArr.length()) {
+                    val it = itemsArr.optJSONObject(j) ?: continue
+                    if (it.optString("name", "").trim() == name &&
+                        it.optString("weightUnit", WEIGHT_KG) != weightUnit
+                    ) {
+                        it.put("weightUnit", weightUnit)
+                        changed = true
+                    }
+                }
+            }
+            if (changed) prefs.edit().putString(KEY_LOG, arr.toString()).apply()
+        } catch (_: Exception) { }
+    }
+
     /** 历史日志条目里的动作名批量改名 */
     private fun renameInLog(prefs: SharedPreferences, from: String, to: String) {
         try {
