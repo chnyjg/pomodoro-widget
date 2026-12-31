@@ -30,6 +30,7 @@ object WorkoutStore {
     private const val KEY_LOG = "workout_log"
     private const val WALL_SQUAT = "靠墙静蹲"
     private const val OLD_WALL_SQUAT = "靠墙深蹲"
+    private const val PLANK = "平板支撑"
 
     /** 用户提到的常见动作，首次进入时预置；用户删空后不重复恢复 */
     private val DEFAULT_EXERCISES = listOf(
@@ -66,6 +67,16 @@ object WorkoutStore {
                 .distinctBy { it.name }
             saveExercises(prefs, migrated)
             renameInLog(prefs, OLD_WALL_SQUAT, WALL_SQUAT)
+            return migrated
+        }
+        // 平板支撑按时间计（秒，5 秒一档）：若此前误建成"个/层"，一次性改成"秒"；
+        // 已是时间单位则不动，改完幂等；历史日志的 unit 快照保持不变。
+        if (list.any { it.name == PLANK && it.unit != "秒" && it.unit != "分钟" }) {
+            val migrated = list.map {
+                if (it.name == PLANK && it.unit != "秒" && it.unit != "分钟")
+                    Exercise(it.name, "秒", it.weight) else it
+            }
+            saveExercises(prefs, migrated)
             return migrated
         }
         return list
