@@ -492,11 +492,10 @@ class WorkoutLogController(
         return row
     }
 
+    /** 动作标签/标题：名称后不带计量单位（撇号只跟在具体时间数值后）；带负重时另起第二行 */
     private fun label(name: String): String {
-        val u = WorkoutStore.displayUnit(units[name] ?: "")
         val w = WorkoutStore.fmtWeight(weights[name] ?: 0, weightUnits[name] ?: WorkoutStore.WEIGHT_KG)
-        val suffix = listOf(w, u).filter { it.isNotEmpty() }.joinToString(" ")
-        return if (suffix.isEmpty()) name else "$name $suffix"
+        return if (w.isEmpty()) name else "$name\n$w"
     }
 
     /** 只有今天真正记录过（今日已记 > 0）才算有记录；上次预填值不算 */

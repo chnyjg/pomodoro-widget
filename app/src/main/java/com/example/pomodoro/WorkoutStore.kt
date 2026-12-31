@@ -324,9 +324,9 @@ object WorkoutStore {
         return fmtValue(v) + if (u.isEmpty()) "" else " $u"
     }
 
-    /** 负重 + 单位，中间用不换行空格绑定，避免"9"和"磅"被拆到两行；0 返回空 */
+    /** 负重 + 单位：半角括号括起，数字与单位用不换行空格绑定避免拆行；0 返回空，如 "(9磅)" */
     fun fmtWeight(weight: Int, weightUnit: String): String =
-        if (weight > 0) "$weight\u00A0$weightUnit" else ""
+        if (weight > 0) "($weight\u00A0$weightUnit)" else ""
 
     data class SummaryItem(val name: String, val value: Float, val unit: String, val weight: Int, val weightUnit: String = WEIGHT_KG)
 

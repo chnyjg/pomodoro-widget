@@ -68,13 +68,13 @@ class ExerciseConfigActivity : AppCompatActivity() {
                 ).apply { bottomMargin = 6 }
             }
             row.addView(TextView(this).apply {
-                text = e.name
+                val w = WorkoutStore.fmtWeight(e.weight, e.weightUnit)
+                text = if (w.isEmpty()) e.name else "${e.name}\n$w"
                 textSize = 16f
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             row.addView(TextView(this).apply {
-                text = listOf(e.unit, WorkoutStore.fmtWeight(e.weight, e.weightUnit))
-                    .filter { it.isNotEmpty() }.joinToString(" · ")
+                text = e.unit
                 textSize = 13f
                 setTextColor(0xFF666666.toInt())
                 setPadding(0, 0, 8, 0)
