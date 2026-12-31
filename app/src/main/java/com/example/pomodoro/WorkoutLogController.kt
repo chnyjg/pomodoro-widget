@@ -62,7 +62,8 @@ class WorkoutLogController(
     private val weights = HashMap<String, Int>()             // 动作名 -> 负重kg（0 为自重）
     private val baseTotals = HashMap<String, Float>()        // 动作名 -> 今日已记录合计
     private val tagViews = HashMap<String, LinearLayout>()   // 动作名 -> 标签容器（左名称 / 右今日数量）
-    private val pickedOrder = ArrayList<String>()             // 本次点选过的动作，按点选先后排序（用于染色）
+    private val pickedOrder = ArrayList<String>()             // 点选/调过的动作，按先后排序（仅用于标签染色顺序）
+    private val editedInGroup = LinkedHashSet<String>()       // 本组真正调过滚轮的动作，保存名单只认这些 + 当前动作
     private var addTagBtn: View? = null                       // 末尾「＋ 新增动作」，重排时保持在最后
     private var activeName = ""
     private var detailMode = false                            // true：右侧显示该动作今日每组明细，false：显示滚轮输入
@@ -129,6 +130,7 @@ class WorkoutLogController(
             val name = activeName
             if (name.isNotEmpty() && !isTimeUnit(units[name] ?: "")) {
                 values[name] = (idx * wheelSingle.step).toFloat()
+                editedInGroup.add(name)
                 if (!pickedOrder.contains(name)) pickedOrder.add(name)
                 refreshAllTags()
                 refreshWheelHeader()
@@ -139,6 +141,7 @@ class WorkoutLogController(
             if (name.isNotEmpty() && isTimeUnit(units[name] ?: "")) {
                 val totalSec = wheelMinute.value * 60 + wheelSecond.value * 5
                 values[name] = if (units[name] == "秒") totalSec.toFloat() else totalSec / 60f
+                editedInGroup.add(name)
                 if (!pickedOrder.contains(name)) pickedOrder.add(name)
                 refreshAllTags()
                 refreshWheelHeader()
@@ -538,9 +541,12 @@ class WorkoutLogController(
     }
 
     private fun save() {
-        // 默认选中的当前动作也要保存：不用先点标签，直接滑好数字点保存即可
+        // 正在看今日明细时不是输入组，不保存，避免把查看动作的预填值写进今天
+        if (detailMode) return
+        // 只保存「本组真正动过滚轮的动作」+「当前选中的这一个动作」：
+        // 点开某个动作看一眼不该把它昨天的预填值存进今天（昨天预填值来自 lastItems）。
         val names = LinkedHashSet<String>()
-        names.addAll(pickedOrder)
+        names.addAll(editedInGroup)
         if (activeName.isNotEmpty()) names.add(activeName)
         val items = mutableListOf<WorkoutStore.WorkoutItem>()
         for (name in names) {
@@ -554,6 +560,7 @@ class WorkoutLogController(
         reorderTags()
         // 保留本次填的数值：下一组大概率也是同样的量，不用重新滑回 22
         pickedOrder.clear()
+        editedInGroup.clear()
         select(activeName, userPick = false)
     }
 }
